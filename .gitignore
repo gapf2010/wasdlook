@@ -1,0 +1,15 @@
+# Game files and patcher backups (copyrighted, never commit)
+[Dd][Oo][Oo][Mm].[Ee][Xx][Ee]
+[Dd][Oo][Oo][Mm]2.[Ee][Xx][Ee]
+*.[Oo][Rr][Gg]
+*.[Ww][Aa][Dd]
+[Dd][Ee][Ff][Aa][Uu][Ll][Tt].[Cc][Ff][Gg]
+
+# Build output
+*.[Oo]
+*.[Oo][Bb][Jj]
+*.[Ee][Rr][Rr]
+*.[Mm][Aa][Pp]
+
+# WASDLOOK.COM is attached to releases. Remove this line to commit it.
+*.[Cc][Oo][Mm]
