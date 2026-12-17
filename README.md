@@ -23,6 +23,8 @@ The patcher checks the file size and the bytes it is about to change. If they do
 
 The DOS versions of Final Doom's two games, TNT: Evilution and The Plutonia Experiment, share one executable, also named `DOOM2.EXE`. The patcher tells it apart from Doom II by itself. Run it in each game's directory. Both releases of Final Doom have the same size and are patched at the same positions.
 
+Master Levels for Doom II also works, because it runs on Doom II's own `DOOM2.EXE`. Patch that file as usual.
+
 No game files are included. You need your own copy of the games.
 
 ## Usage
@@ -84,6 +86,7 @@ Before changing anything, the patcher saves copies of the originals:
 - **Running:** in the Doom games, either Shift key works with the default `key_speed` setting (54).
 - **Other mouse buttons:** these are not changed. By default, holding the right button makes the mouse strafe instead of turn, and the middle button walks forward.
 - **Cheat codes:** with WASD movement, typing a code that contains W, A, S or D also moves you slightly.
+- **"This version of DOOM has been modified":** this message is not caused by the patch. The original game shows it too, whenever extra levels are loaded with `-file`, as with Master Levels. Press Enter to continue.
 - **Read-only files:** if the patcher cannot write to the executable, run `ATTRIB -R` on it and try again.
 
 ### Heretic and Hexen
@@ -99,7 +102,7 @@ Before changing anything, the patcher saves copies of the originals:
 
 | Game | Status |
 |---|---|
-| Doom, Doom II, Final Doom | Played in DOSBox |
+| Doom, Doom II, Master Levels, Final Doom | Played in DOSBox |
 | Heretic | Played in DOSBox, including recording a demo and replaying it on the unpatched game |
 | Hexen, including Deathkings of the Dark Citadel | Played in DOSBox |
 
