@@ -1,17 +1,23 @@
 /*
- * WASDLOOK - WASD movement and turn-only mouse for DOS Doom 1.9
+ * WASDLOOK - WASD movement and better mouse control for DOS Doom,
+ *            Doom II, Heretic and Hexen
  *
  * Patches, in the current directory:
  *   DOOM.EXE     The Ultimate Doom 1.9   (715493 bytes)
  *   DOOM2.EXE    Doom II 1.9             (709905 bytes)
- *   DEFAULT.CFG  the four movement keys
+ *   HERETIC.EXE  Heretic 1.3             (728031 bytes)
+ *   HEXEN.EXE    Hexen 1.1               (923019 bytes)
+ * and the four movement keys in the matching .CFG file.
  *
  * What changes in the EXE:
- *   1. G_BuildTiccmd does "forward += mousey;", compiled to ADD EBP,EAX
- *      (01 C5). It becomes two NOPs (90 90), so moving the mouse up or
- *      down no longer walks the player. Turning is not touched.
- *   2. The built-in default keys become W/S/A/D. The game only uses
- *      these when there is no DEFAULT.CFG.
+ *   Doom, Doom II:   "forward += mousey;" is removed, so the mouse only
+ *                    turns.
+ *   Heretic, Hexen:  the same, and vertical mouse motion looks up and
+ *                    down instead. See HOOKS.ASM.
+ *   All:             the built-in default movement keys become WASD. The
+ *                    games only use these when there is no .CFG file.
+ *
+ * Copyright (c) 2026 gapf2010. MIT License, see LICENSE.
  *
  * Build with Open Watcom (16-bit tiny model .COM):
  *   wcl -0 -os -wx -mt -bcl=com WASDLOOK.C
@@ -21,36 +27,72 @@
 #include <string.h>
 
 #define NKEYS 4
+#define MAXPATCH 9
 
 typedef unsigned char byte;
 
-/* Scancodes, as stored in DEFAULT.CFG and in the EXE's defaults table */
+typedef struct {
+    long ofs;                   /* file offset */
+    byte len;
+    byte before[MAXPATCH];
+    byte after[MAXPATCH];
+} patch_t;
+
+#include "HOOKS.H"
+
+/* ADD EBP,EAX becomes two NOPs. The bytes after it are only there to
+   check that this is the right place. */
+static const patch_t doom_patch[] = {
+    { 401817L, 9,
+      { 0x01, 0xC5, 0x89, 0x2C, 0x24, 0x85, 0xFF, 0x74, 0x0B },
+      { 0x90, 0x90, 0x89, 0x2C, 0x24, 0x85, 0xFF, 0x74, 0x0B } } };
+static const patch_t doom2_patch[] = {
+    { 401273L, 9,
+      { 0x01, 0xC5, 0x89, 0x2C, 0x24, 0x85, 0xFF, 0x74, 0x0B },
+      { 0x90, 0x90, 0x89, 0x2C, 0x24, 0x85, 0xFF, 0x74, 0x0B } } };
+
+/* Scancodes, as stored in the .CFG and in the EXE's defaults table */
 static const char *keyname[NKEYS] =
     { "key_up", "key_down", "key_strafeleft", "key_straferight" };
 static const int keystock[NKEYS] = { 72, 80, 51, 52 };  /* Up Down , . */
 static const int keywasd[NKEYS]  = { 17, 31, 30, 32 };  /* W  S    A D */
 
 typedef struct {
-    const char *name;
+    const char *title;
+    const char *exe, *exebak;
+    const char *cfg, *cfgbak;
     long size;
-    long mouse;             /* file offset of ADD EBP,EAX */
-    long key[NKEYS];        /* file offsets of the default key values */
-} profile_t;
+    const patch_t *patch;
+    int npatches;
+    long key[NKEYS];            /* file offsets of the default keys */
+    const byte *code;           /* code added in unused space, or NULL */
+    unsigned codelen;
+    long codeofs;
+} game_t;
 
-static const profile_t profiles[] = {
-    { "The Ultimate Doom 1.9", 715493L, 401817L,
-      { 637388L, 637408L, 637428L, 637448L } },
-    { "Doom II 1.9",           709905L, 401273L,
-      { 632760L, 632780L, 632800L, 632820L } }
+#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
+#define INVERT 15               /* offset of the invert flag in the code */
+
+static const game_t games[] = {
+    { "The Ultimate Doom 1.9",
+      "DOOM.EXE", "DOOM.ORG", "DEFAULT.CFG", "DEFAULT.ORG",
+      715493L, doom_patch, COUNT(doom_patch),
+      { 637388L, 637408L, 637428L, 637448L }, NULL, 0, 0L },
+    { "Doom II 1.9",
+      "DOOM2.EXE", "DOOM2.ORG", "DEFAULT.CFG", "DEFAULT.ORG",
+      709905L, doom2_patch, COUNT(doom2_patch),
+      { 632760L, 632780L, 632800L, 632820L }, NULL, 0, 0L },
+    { "Heretic 1.3",
+      "HERETIC.EXE", "HERETIC.ORG", "HERETIC.CFG", "HERCFG.ORG",
+      728031L, heretic_patch, COUNT(heretic_patch),
+      { 634660L, 634680L, 634700L, 634720L },
+      heretic_code, sizeof(heretic_code), HERETIC_CAVE },
+    { "Hexen 1.1",
+      "HEXEN.EXE", "HEXEN.ORG", "HEXEN.CFG", "HEXCFG.ORG",
+      923019L, hexen_patch, COUNT(hexen_patch),
+      { 825292L, 825312L, 825332L, 825352L },
+      hexen_code, sizeof(hexen_code), HEXEN_CAVE }
 };
-#define NPROFILES (sizeof(profiles) / sizeof(profiles[0]))
-
-/* Code around the patch, starting at the patch itself:
-   add ebp,eax / mov [esp],ebp / test edi,edi / jz +0Bh */
-#define SIGLEN 9
-static const byte sig[SIGLEN] =
-    { 0x01, 0xC5, 0x89, 0x2C, 0x24, 0x85, 0xFF, 0x74, 0x0B };
-static const byte nops[2] = { 0x90, 0x90 };
 
 static byte copybuf[4096];
 
@@ -92,93 +134,136 @@ static int copyfile(const char *from, const char *to)
     return ok;
 }
 
-/* Reads the current state. Returns 0 if any byte is not what we expect.
-   mouse: 1 if patched.  keys: 1 if WASD, 0 if stock. */
-static int getstate(FILE *f, const profile_t *p, int *mouse, int *keys)
+#define ORIGINAL 0
+#define PATCHED  1
+#define INVERTED 2
+
+/* Reads the current state of the mouse code and the default keys.
+   Returns 0 if any byte is not what we expect. */
+static int getstate(FILE *f, const game_t *g, int *mouse, int *wasd)
 {
-    byte b[SIGLEN];
-    int i, v, nwasd = 0;
+    static byte code[512];
+    byte b[MAXPATCH], inv = 0;
+    int i, v, n = 0;
+    unsigned u;
 
-    if (!readat(f, p->mouse, b, SIGLEN)) return 0;
-    if (memcmp(b + 2, sig + 2, SIGLEN - 2)) return 0;
-    if (!memcmp(b, sig, 2)) *mouse = 0;
-    else if (!memcmp(b, nops, 2)) *mouse = 1;
-    else return 0;
+    for (i = 0; i < g->npatches; i++) {
+        const patch_t *p = &g->patch[i];
+        if (!readat(f, p->ofs, b, p->len)) return 0;
+        if (!memcmp(b, p->after, p->len)) n++;
+        else if (memcmp(b, p->before, p->len)) return 0;
+    }
+    if (n != 0 && n != g->npatches) return 0;
+    *mouse = n ? PATCHED : ORIGINAL;
 
-    for (i = 0; i < NKEYS; i++) {
-        if (!readat(f, p->key[i], b, 4)) return 0;
+    if (g->code) {
+        if (g->codelen > sizeof(code) ||
+            !readat(f, g->codeofs, code, g->codelen)) return 0;
+        if (n) {
+            inv = code[INVERT];
+            code[INVERT] = 0;
+            if (inv > 1 || memcmp(code, g->code, g->codelen)) return 0;
+            if (inv) *mouse = INVERTED;
+        } else {
+            for (u = 0; u < g->codelen; u++)
+                if (code[u]) return 0;
+        }
+    }
+
+    for (i = n = 0; i < NKEYS; i++) {
+        if (!readat(f, g->key[i], b, 4)) return 0;
         if (b[1] || b[2] || b[3]) return 0;
         v = b[0];
-        if (v == keywasd[i]) nwasd++;
+        if (v == keywasd[i]) n++;
         else if (v != keystock[i]) return 0;
     }
-    if (nwasd != 0 && nwasd != NKEYS) return 0;
-    *keys = (nwasd == NKEYS);
+    if (n != 0 && n != NKEYS) return 0;
+    *wasd = (n == NKEYS);
     return 1;
 }
 
-/* Returns 1 if fine, 0 if not found, -1 on any problem. */
-static int doexe(const char *name, const char *backup, int undo, int dokeys)
+static int setstate(FILE *f, const game_t *g, int mouse, int wasd)
 {
-    FILE *f;
-    const profile_t *p = NULL;
-    long size;
-    unsigned i;
-    int mouse, keys, wmouse, wkeys, ok = 1;
+    static byte code[512];
+    int i, ok = 1;
     byte b;
 
-    f = fopen(name, "rb");
+    if (g->code) {
+        memset(code, 0, sizeof(code));
+        if (mouse) {
+            memcpy(code, g->code, g->codelen);
+            code[INVERT] = (byte)(mouse == INVERTED);
+        }
+        if (!writeat(f, g->codeofs, code, g->codelen)) ok = 0;
+    }
+    for (i = 0; i < g->npatches; i++) {
+        const patch_t *p = &g->patch[i];
+        if (!writeat(f, p->ofs, mouse ? p->after : p->before, p->len))
+            ok = 0;
+    }
+    for (i = 0; i < NKEYS; i++) {
+        b = (byte)(wasd ? keywasd[i] : keystock[i]);
+        if (!writeat(f, g->key[i], &b, 1)) ok = 0;
+    }
+    return ok;
+}
+
+/* Returns 1 if fine, 0 if not found, -1 on any problem. */
+static int doexe(const game_t *g, int undo, int dokeys, int invert)
+{
+    FILE *f;
+    long size;
+    int mouse, wasd, wmouse, wwasd, ok;
+
+    f = fopen(g->exe, "rb");
     if (!f) return 0;
     fseek(f, 0L, SEEK_END);
     size = ftell(f);
-    for (i = 0; i < NPROFILES; i++)
-        if (profiles[i].size == size) p = &profiles[i];
-    if (!p || !getstate(f, p, &mouse, &keys)) {
+    if (size != g->size || !getstate(f, g, &mouse, &wasd)) {
         fclose(f);
-        printf("%s: not a version 1.9 I know. Not changed.\n", name);
+        printf("%s: not the %s I know. Not changed.\n", g->exe, g->title);
         return -1;
     }
     fclose(f);
-    printf("%s: %s\n", name, p->name);
+    printf("%s: %s\n", g->exe, g->title);
 
-    wmouse = !undo;
-    wkeys = undo ? 0 : (dokeys ? 1 : keys);
-    if (mouse == wmouse && keys == wkeys) {
+    wmouse = undo ? ORIGINAL : (invert && g->code) ? INVERTED : PATCHED;
+    wwasd = undo ? 0 : (dokeys ? 1 : wasd);
+    if (mouse == wmouse && wasd == wwasd) {
         printf("  Already %s.\n", undo ? "original" : "patched");
         return 1;
     }
 
-    if (!undo && !mouse && !keys && !exists(backup)) {
-        if (!copyfile(name, backup)) {
+    if (!undo && !mouse && !wasd && !exists(g->exebak)) {
+        if (!copyfile(g->exe, g->exebak)) {
             printf("  Cannot write backup %s (disk full?). Not changed.\n",
-                   backup);
+                   g->exebak);
             return -1;
         }
-        printf("  Backup saved as %s\n", backup);
+        printf("  Backup saved as %s\n", g->exebak);
     }
 
-    f = fopen(name, "r+b");
+    f = fopen(g->exe, "r+b");
     if (!f) {
-        printf("  Cannot write to it. Try: ATTRIB -R %s\n", name);
+        printf("  Cannot write to it. Try: ATTRIB -R %s\n", g->exe);
         return -1;
     }
-    if (!writeat(f, p->mouse, wmouse ? nops : sig, 2)) ok = 0;
-    for (i = 0; i < NKEYS; i++) {
-        b = (byte)(wkeys ? keywasd[i] : keystock[i]);
-        if (!writeat(f, p->key[i], &b, 1)) ok = 0;
-    }
+    ok = setstate(f, g, wmouse, wwasd);
     if (fclose(f)) ok = 0;
 
     /* Read it back */
-    f = ok ? fopen(name, "rb") : NULL;
-    if (!f || !getstate(f, p, &mouse, &keys)
-           || mouse != wmouse || keys != wkeys) ok = 0;
+    f = ok ? fopen(g->exe, "rb") : NULL;
+    if (!f || !getstate(f, g, &mouse, &wasd)
+           || mouse != wmouse || wasd != wwasd) ok = 0;
     if (f) fclose(f);
     if (!ok) {
-        printf("  WRITE ERROR! Restore it with: COPY %s %s\n", backup, name);
+        printf("  WRITE ERROR! Restore it with: COPY %s %s\n",
+               g->exebak, g->exe);
         return -1;
     }
-    printf(undo ? "  Restored to original.\n" : "  Patched.\n");
+    printf(undo ? "  Restored to original.\n" :
+           wmouse == INVERTED ? "  Patched (inverted mouse).\n"
+                              : "  Patched.\n");
     return 1;
 }
 
@@ -215,19 +300,17 @@ static int readkeys(const char *name, int *val)
     return 1;
 }
 
-static int docfg(int undo)
+static int docfg(const char *cfg, const char *bak, int undo)
 {
-    static const char cfg[] = "DEFAULT.CFG";
-    static const char bak[] = "DEFAULT.ORG";
-    static const char tmp[] = "DEFAULT.$$$";
+    static const char tmp[] = "WASDLOOK.$$$";
     FILE *in, *out;
     int cur[NKEYS], want[NKEYS], old[NKEYS];
     int i, v, start = 1, change = 0, ok = 1;
 
     if (!readkeys(cfg, cur)) {
         if (!undo)
-            printf("DEFAULT.CFG: not found. If you run SETUP later, run"
-                   " WASDLOOK again.\n");
+            printf("%s: not found. If you run SETUP later, run"
+                   " WASDLOOK again.\n", cfg);
         return 1;
     }
     readkeys(bak, old);
@@ -239,11 +322,11 @@ static int docfg(int undo)
         if (cur[i] != want[i]) change = 1;
     }
     if (!change) {
-        printf("DEFAULT.CFG: no change needed.\n");
+        printf("%s: no change needed.\n", cfg);
         return 1;
     }
     if (!undo && !copyfile(cfg, bak)) {
-        printf("DEFAULT.CFG: cannot write backup. Not changed.\n");
+        printf("%s: cannot write backup. Not changed.\n", cfg);
         return -1;
     }
 
@@ -251,7 +334,7 @@ static int docfg(int undo)
     out = in ? fopen(tmp, "w") : NULL;
     if (!out) {
         if (in) fclose(in);
-        printf("DEFAULT.CFG: cannot write. Not changed.\n");
+        printf("%s: cannot write. Not changed.\n", cfg);
         return -1;
     }
     while (fgets(line, sizeof(line), in)) {
@@ -271,23 +354,24 @@ static int docfg(int undo)
     if (fclose(out)) ok = 0;
     if (!ok || remove(cfg)) {
         remove(tmp);
-        printf("DEFAULT.CFG: cannot write. Not changed.\n");
+        printf("%s: cannot write. Not changed.\n", cfg);
         return -1;
     }
     if (rename(tmp, cfg)) {
-        printf("DEFAULT.CFG: rename failed. Your settings are in %s\n", tmp);
+        printf("%s: rename failed. Your settings are in %s\n", cfg, tmp);
         return -1;
     }
-    printf(undo ? "DEFAULT.CFG: previous keys restored.\n"
-                : "DEFAULT.CFG: movement set to WASD (old one is"
-                  " DEFAULT.ORG).\n");
+    if (undo) printf("%s: previous keys restored.\n", cfg);
+    else printf("%s: movement set to WASD (old one is %s).\n", cfg, bak);
     return 1;
 }
 
 static int usage(void)
 {
-    printf("Run it in your Doom or Doom II directory:\n\n"
-           "  WASDLOOK      WASD keys, mouse only turns\n"
+    printf("Run it in your game directory (Doom, Doom II, Heretic, Hexen):\n\n"
+           "  WASDLOOK      WASD keys, mouse turns (and looks up/down in\n"
+           "                Heretic and Hexen)\n"
+           "  WASDLOOK /I   same, with up/down look inverted\n"
            "  WASDLOOK /M   only change the mouse, keep my keys\n"
            "  WASDLOOK /U   undo everything\n");
     return 1;
@@ -295,25 +379,36 @@ static int usage(void)
 
 int main(int argc, char **argv)
 {
-    int undo = 0, dokeys = 1, i, r1, r2, r3 = 1;
+    int undo = 0, dokeys = 1, invert = 0, found = 0, bad = 0, i, r;
+    const char *lastcfg = "";
 
-    printf("WASDLOOK 1.0 - WASD and turn-only mouse for DOS Doom 1.9\n\n");
+    printf("WASDLOOK 2.0 - WASD and mouse patcher for DOS Doom, Heretic"
+           " and Hexen\n\n");
     for (i = 1; i < argc; i++) {
-        if ((argv[i][0] != '/' && argv[i][0] != '-') || argv[i][2])
+        if ((argv[i][0] != '/' && argv[i][0] != '-') || !argv[i][1]
+            || argv[i][2])
             return usage();
         switch (argv[i][1]) {
         case 'u': case 'U': undo = 1; break;
         case 'm': case 'M': dokeys = 0; break;
+        case 'i': case 'I': invert = 1; break;
         default: return usage();
         }
     }
 
-    r1 = doexe("DOOM.EXE", "DOOM.ORG", undo, dokeys);
-    r2 = doexe("DOOM2.EXE", "DOOM2.ORG", undo, dokeys);
-    if (!r1 && !r2) {
-        printf("No DOOM.EXE or DOOM2.EXE here.\n\n");
+    for (i = 0; i < COUNT(games); i++) {
+        const game_t *g = &games[i];
+        r = doexe(g, undo, dokeys, invert);
+        if (r) found = 1;
+        if (r < 0) bad = 1;
+        if (r > 0 && (undo || dokeys) && strcmp(lastcfg, g->cfg)) {
+            lastcfg = g->cfg;
+            if (docfg(g->cfg, g->cfgbak, undo) < 0) bad = 1;
+        }
+    }
+    if (!found) {
+        printf("No DOOM.EXE, DOOM2.EXE, HERETIC.EXE or HEXEN.EXE here.\n\n");
         return usage();
     }
-    if ((r1 > 0 || r2 > 0) && (undo || dokeys)) r3 = docfg(undo);
-    return (r1 < 0 || r2 < 0 || r3 < 0) ? 2 : 0;
+    return bad ? 2 : 0;
 }
