@@ -1,6 +1,6 @@
 /*
- * WASDLOOK - WASD movement and better mouse control for DOS Doom,
- *            Doom II, Heretic and Hexen
+ * WASDLOOK - better mouse control and optional WASD movement for DOS
+ *            Doom, Doom II, Heretic and Hexen
  *
  * Patches, in the current directory:
  *   DOOM.EXE     The Ultimate Doom 1.9   (715493 bytes)
@@ -8,14 +8,14 @@
  *   DOOM2.EXE    Final Doom 1.9          (722629 bytes)
  *   HERETIC.EXE  Heretic 1.3             (728031 bytes)
  *   HEXEN.EXE    Hexen 1.1               (923019 bytes)
- * and the four movement keys in the matching .CFG file.
+ * and, with /K, the four movement keys in the matching .CFG file.
  *
  * What changes in the EXE:
  *   All Doom games:  "forward += mousey;" is removed, so the mouse only
  *                    turns.
  *   Heretic, Hexen:  the same, and vertical mouse motion looks up and
  *                    down instead. See HOOKS.ASM.
- *   All:             the built-in default movement keys become WASD. The
+ *   All, with /K:    the built-in default movement keys become WASD. The
  *                    games only use these when there is no .CFG file.
  *
  * Copyright (c) 2026 gapf2010. MIT License, see LICENSE.
@@ -255,6 +255,9 @@ static void showlook(const state_t *st)
                st->invert ? ", inverted" : "");
 }
 
+/* Set by doexe: the EXE had WASD as built-in keys, so /K was used on it. */
+static int hadwasd;
+
 /* G is the first game with this EXE name. Returns 1 if fine, 0 if not
    found, -1 on any problem. */
 static int doexe(const game_t *g, int undo, int dokeys, int invert,
@@ -279,6 +282,7 @@ static int doexe(const game_t *g, int undo, int dokeys, int invert,
     fclose(f);
     printf("%s: %s\n", g->exe, g->title);
 
+    hadwasd = cur.wasd;
     goal.patched = !undo;
     goal.invert = (!undo && g->code) ? invert : 0;
     goal.speed = (!undo && g->code) ? speed : 0;
@@ -423,16 +427,16 @@ static int usage(void)
 {
     printf("Run it in your game directory (Doom, Doom II, Final Doom,\n"
            "Heretic or Hexen):\n\n"
-           "  WASDLOOK      WASD keys, mouse turns (and looks up/down in\n"
-           "                Heretic and Hexen)\n"
-           "  WASDLOOK /M   only change the mouse, keep my keys\n"
+           "  WASDLOOK      mouse only turns (and looks up/down in\n"
+           "                Heretic and Hexen). Keys are not changed\n"
+           "  WASDLOOK /K   same, and set the movement keys to WASD\n"
            "  WASDLOOK /U   undo everything\n\n"
            "Heretic and Hexen only:\n\n"
            "  /S:n          up/down look speed, 1 to %d. Lower is faster,\n"
            "                the default is %d\n"
            "  /I            invert up/down look\n\n"
-           "Options can be combined. Anything you leave out goes back to"
-           " its default.\n", SPEED_MAX, SPEED_DEFAULT);
+           "Options can be combined. If you leave out /S or /I, they go"
+           " back to default.\n", SPEED_MAX, SPEED_DEFAULT);
     return 1;
 }
 
@@ -453,11 +457,11 @@ static int parsespeed(const char *p)
 
 int main(int argc, char **argv)
 {
-    int undo = 0, dokeys = 1, invert = 0, speed = SPEED_DEFAULT;
+    int undo = 0, dokeys = 0, invert = 0, speed = SPEED_DEFAULT;
     int found = 0, bad = 0, i, r;
     const char *lastcfg = "";
 
-    printf("WASDLOOK 2.2 - WASD and mouse patcher for DOS Doom, Heretic"
+    printf("WASDLOOK 2.3 - mouse and WASD patcher for DOS Doom, Heretic"
            " and Hexen\n\n");
     for (i = 1; i < argc; i++) {
         const char *a = argv[i];
@@ -470,7 +474,8 @@ int main(int argc, char **argv)
         if (a[2]) return usage();
         switch (a[1]) {
         case 'u': case 'U': undo = 1; break;
-        case 'm': case 'M': dokeys = 0; break;
+        case 'k': case 'K': dokeys = 1; break;
+        case 'm': case 'M': break;      /* the default since 2.3 */
         case 'i': case 'I': invert = 1; break;
         default: return usage();
         }
@@ -482,7 +487,7 @@ int main(int argc, char **argv)
         r = doexe(g, undo, dokeys, invert, speed);
         if (r) found = 1;
         if (r < 0) bad = 1;
-        if (r > 0 && (undo || dokeys) && strcmp(lastcfg, g->cfg)) {
+        if (r > 0 && (undo ? hadwasd : dokeys) && strcmp(lastcfg, g->cfg)) {
             lastcfg = g->cfg;
             if (docfg(g->cfg, g->cfgbak, undo) < 0) bad = 1;
         }
@@ -491,5 +496,8 @@ int main(int argc, char **argv)
         printf("No DOOM.EXE, DOOM2.EXE, HERETIC.EXE or HEXEN.EXE here.\n\n");
         return usage();
     }
+    if (!undo && !dokeys)
+        printf("\nMovement keys were not changed. Use /K to set them to"
+               " WASD.\n");
     return bad ? 2 : 0;
 }

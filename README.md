@@ -2,9 +2,9 @@
 
 A small DOS patcher that gives the original Doom, Doom II, Final Doom, Heretic and Hexen modern-style controls:
 
-- **WASD** to move and strafe
 - **Doom, Doom II and Final Doom:** the mouse only turns left and right. Moving it up or down no longer walks you forward or backward
 - **Heretic and Hexen:** smooth mouselook. The mouse turns, and also looks up and down
+- **WASD movement** in all of them, if you want it (`/K`)
 
 It patches the original DOS executables directly. Nothing stays resident in memory, there is no source port involved, and every change can be undone.
 
@@ -38,13 +38,13 @@ No game files are included. You need your own copy of the games.
 
 | Command | Effect |
 |---|---|
-| `WASDLOOK` | Set WASD movement and the new mouse behavior |
-| `WASDLOOK /M` | Change only the mouse, keep your current keys |
+| `WASDLOOK` | Set the new mouse behavior. Your keys are not changed |
+| `WASDLOOK /K` | Same, and also set the movement keys to WASD |
 | `WASDLOOK /S:n` | Set the up/down look speed, from 1 to 50 (Heretic and Hexen) |
 | `WASDLOOK /I` | Invert up/down look (Heretic and Hexen) |
 | `WASDLOOK /U` | Undo everything |
 
-Options can be combined, for example `WASDLOOK /S:6 /I`. You can run the patcher again at any time to change them, without undoing first. Anything you leave out goes back to its default, so include `/S` and `/I` every time if you use them.
+Options can be combined, for example `WASDLOOK /K /S:6`. You can run the patcher again at any time to change them, without undoing first. If you leave out `/S` or `/I`, they go back to their defaults, so include them every time if you use them. Leaving out `/K` never changes your keys, even if you set them to WASD before. Use `/U` for that.
 
 ### Look speed
 
@@ -60,7 +60,7 @@ Options can be combined, for example `WASDLOOK /S:6 /I`. You can run the patcher
 
 This only affects looking up and down. The game's own mouse sensitivity setting changes both turning and looking.
 
-If `SETUP` changes the keys back later, run `WASDLOOK` again with the same options.
+If `SETUP` changes the keys back later, run `WASDLOOK /K` again, with any other options you use.
 
 ### Backups
 
@@ -76,13 +76,13 @@ Before changing anything, the patcher saves copies of the originals:
 | `HERETIC.CFG` | `HERCFG.ORG` |
 | `HEXEN.CFG` | `HEXCFG.ORG` |
 
-`/U` restores the original bytes in the executable and your previous movement keys. It leaves the `.ORG` files in place.
+`/U` restores the original bytes in the executable, and your previous movement keys if you used `/K`. It leaves the `.ORG` files in place.
 
 ## Notes
 
 - **Running:** in the Doom games, either Shift key works with the default `key_speed` setting (54).
 - **Other mouse buttons:** these are not changed. By default, holding the right button makes the mouse strafe instead of turn, and the middle button walks forward.
-- **Cheat codes:** typing a code that contains W, A, S or D also moves you slightly.
+- **Cheat codes:** with WASD movement, typing a code that contains W, A, S or D also moves you slightly.
 - **Read-only files:** if the patcher cannot write to the executable, run `ATTRIB -R` on it and try again.
 
 ### Heretic and Hexen
@@ -91,7 +91,7 @@ Before changing anything, the patcher saves copies of the originals:
 - **Tilted view:** the engine shifts the picture instead of really tilting it, so walls always stay vertical.
 - **Autoaim** is not changed.
 - **Landing:** the original games center the view when you land (in Hexen, after every jump). The patch turns this off in normal single-player games.
-- **Jumping in Hexen:** the default jump key is `/`, which is far from WASD. You can change `key_jump` in `HEXEN.CFG`, or jump with a mouse button by setting `mouseb_jump` (0 = left, 1 = right, 2 = middle).
+- **Jumping in Hexen:** the default jump key is `/`, which is awkward if you use WASD. You can change `key_jump` in `HEXEN.CFG`, or jump with a mouse button by setting `mouseb_jump` (0 = left, 1 = right, 2 = middle).
 - **Multiplayer and demo recording:** mouselook works in steps of 5 units instead of smoothly, because it has to go through the game's original look command. This is meant to keep demos and network games compatible with unpatched copies. The view also centers on landing, as in the original.
 
 ## Testing
@@ -174,7 +174,7 @@ The tic command has no field for this, so in single player the value travels in 
 
 ### Keys
 
-The patcher sets four scancodes in the `.CFG` file, and also in the executable's built-in defaults, which the game uses when there is no `.CFG` file:
+With `/K`, the patcher sets four scancodes in the `.CFG` file, and also in the executable's built-in defaults, which the game uses when there is no `.CFG` file:
 
 | Setting | Original | Patched |
 |---|---|---|
