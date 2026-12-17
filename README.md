@@ -14,13 +14,14 @@ It patches the original DOS executables directly. Nothing stays resident in memo
 |---|---|---|---|
 | The Ultimate Doom 1.9 | `DOOM.EXE` | 715,493 | `742a5f9953871687341e3794468894d8` |
 | Doom II 1.9 | `DOOM2.EXE` | 709,905 | `e2382b7dc47ae2433d26b6e6bc312999` |
-| Final Doom 1.9 (TNT: Evilution and The Plutonia Experiment) | `DOOM2.EXE` | 722,629 | `f006de4fd282ba61d7d0af41a993f9ba` |
+| Final Doom 1.9, original release | `DOOM2.EXE` | 722,629 | `f006de4fd282ba61d7d0af41a993f9ba` |
+| Final Doom 1.9, re-release (also sold on GOG) | `DOOM2.EXE` | 722,629 | `ccd2769f32b38d74d361085e905d8f9c` |
 | Heretic 1.3 | `HERETIC.EXE` | 728,031 | `8f7b6ba0ca9f78f5f9004a3ec946acd1` |
 | Hexen 1.1 | `HEXEN.EXE` | 923,019 | `dfe619e8c6e3339359d62cda11e5375b` |
 
 The patcher checks the file size and the bytes it is about to change. If they don't match, it leaves the file alone. If you have an older version, update the game first.
 
-The DOS versions of TNT and Plutonia share one executable, also named `DOOM2.EXE`. The patcher tells it apart from Doom II by itself. Run it in each game's directory. Final Doom was later re-released with a slightly different executable, which is not supported.
+The DOS versions of Final Doom's two games, TNT: Evilution and The Plutonia Experiment, share one executable, also named `DOOM2.EXE`. The patcher tells it apart from Doom II by itself. Run it in each game's directory. Both releases of Final Doom have the same size and are patched at the same positions.
 
 No game files are included. You need your own copy of the games.
 
@@ -156,7 +157,7 @@ On every game tic, Doom's `G_BuildTiccmd` function adds the vertical mouse motio
 forward += mousey;
 ```
 
-In all three executables this compiles to a single two-byte instruction (`01 C5`, `add ebp, eax`), which the patcher replaces with two NOPs. It is at offset `0x62199` in `DOOM.EXE`, `0x61F79` in Doom II's `DOOM2.EXE` and `0x62A79` in Final Doom's. The horizontal motion is handled separately, so turning is not affected.
+In all of these executables this compiles to a single two-byte instruction (`01 C5`, `add ebp, eax`), which the patcher replaces with two NOPs. It is at offset `0x62199` in `DOOM.EXE`, `0x61F79` in Doom II's `DOOM2.EXE` and `0x62A79` in Final Doom's. The horizontal motion is handled separately, so turning is not affected.
 
 ### Heretic and Hexen
 
