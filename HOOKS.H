@@ -44,6 +44,8 @@ static const patch_t heretic_patch[] = {
       { 0x6C, 0x74, 0x04, 0x00 } },
 };
 #define HERETIC_CAVE 555924L
+#define HERETIC_SMOOTH 97
+#define HERETIC_STEP 117
 
 static const byte hexen_code[] = {
       0xE9, 0x0F, 0x00, 0x00, 0x00, 0xE9, 0x9E, 0x00, 0x00, 0x00, 0xE9, 0xE7,
@@ -93,3 +95,5 @@ static const patch_t hexen_patch[] = {
       { 0xAF, 0xB9, 0x05, 0x00 } },
 };
 #define HEXEN_CAVE 675028L
+#define HEXEN_SMOOTH 98
+#define HEXEN_STEP 118

@@ -22,6 +22,9 @@ GAMES = {
         (0x38093, 'c7402e01000000', 'call', 2)],
         objsize=(0x290b0, 0x10000)),
 }
+# Must match HOOKS.ASM and SPEED_DEFAULT in WASDLOOK.C
+SMOOTHDIV, STEPDIV = 8, 40
+
 OLDSIZE = {'HERETIC': 0x47340, 'HEXEN': 0x5b875}
 # file offset minus linked address, code object
 DELTA = {'HERETIC': 0x30854, 'HEXEN': 0x39454}
@@ -40,6 +43,12 @@ for game, g in GAMES.items():
                                '-DCAVE=0x%x' % g['cave'], '-o', binfile,
                                os.path.join(here, 'HOOKS.ASM')])
         code = open(binfile, 'rb').read()
+    # Offsets of the two speed divisors (MOV EBX,imm32 / CDQ / IDIV EBX)
+    speed = []
+    for div in SMOOTHDIV, STEPDIV:
+        find = b'\xbb' + struct.pack('<I', div) + b'\x99\xf7\xfb'
+        assert code.count(find) == 1
+        speed.append(code.index(find) + 1)
     low = game.lower()
     sites = []
     for va, orig, kind, hook in g['sites']:
@@ -64,5 +73,7 @@ for game, g in GAMES.items():
                    % (ofs, len(orig), carray(orig), carray(new)))
     out.append('};')
     out.append('#define %s_CAVE %dL' % (game, g['cave'] + DELTA[game]))
+    out.append('#define %s_SMOOTH %d' % (game, speed[0]))
+    out.append('#define %s_STEP %d' % (game, speed[1]))
     out.append('')
 open(os.path.join(here, 'HOOKS.H'), 'w').write('\n'.join(out))

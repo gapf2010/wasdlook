@@ -37,6 +37,7 @@
 %define CMD_LOOKFLY     8
 %define LOOKMAX         90              ; the game's own limits
 %define LOOKMIN         -110
+; These two are only defaults: WASDLOOK /S:n writes n and n*5 over them.
 %define SMOOTHDIV       8               ; mouse counts per view unit
 %define STEPDIV         40              ; mouse counts per 5-unit step
 

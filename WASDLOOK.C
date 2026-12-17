@@ -20,7 +20,7 @@
  * Copyright (c) 2026 gapf2010. MIT License, see LICENSE.
  *
  * Build with Open Watcom (16-bit tiny model .COM):
- *   wcl -0 -os -wx -mt -bcl=com WASDLOOK.C
+ *   wcl -cc -0 -os -wx -mt -bcl=com WASDLOOK.C
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -68,30 +68,39 @@ typedef struct {
     const byte *code;           /* code added in unused space, or NULL */
     unsigned codelen;
     long codeofs;
+    int smooth, step;           /* offsets of the speed divisors in code */
 } game_t;
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 #define INVERT 15               /* offset of the invert flag in the code */
 
+/* Look speed: mouse counts per view unit, so lower is faster. Stored as a
+   single byte, and five times as much for the stepped look, so the
+   maximum is 51. */
+#define SPEED_DEFAULT 8
+#define SPEED_MAX 50
+
 static const game_t games[] = {
     { "The Ultimate Doom 1.9",
       "DOOM.EXE", "DOOM.ORG", "DEFAULT.CFG", "DEFAULT.ORG",
       715493L, doom_patch, COUNT(doom_patch),
-      { 637388L, 637408L, 637428L, 637448L }, NULL, 0, 0L },
+      { 637388L, 637408L, 637428L, 637448L }, NULL, 0, 0L, 0, 0 },
     { "Doom II 1.9",
       "DOOM2.EXE", "DOOM2.ORG", "DEFAULT.CFG", "DEFAULT.ORG",
       709905L, doom2_patch, COUNT(doom2_patch),
-      { 632760L, 632780L, 632800L, 632820L }, NULL, 0, 0L },
+      { 632760L, 632780L, 632800L, 632820L }, NULL, 0, 0L, 0, 0 },
     { "Heretic 1.3",
       "HERETIC.EXE", "HERETIC.ORG", "HERETIC.CFG", "HERCFG.ORG",
       728031L, heretic_patch, COUNT(heretic_patch),
       { 634660L, 634680L, 634700L, 634720L },
-      heretic_code, sizeof(heretic_code), HERETIC_CAVE },
+      heretic_code, sizeof(heretic_code), HERETIC_CAVE,
+      HERETIC_SMOOTH, HERETIC_STEP },
     { "Hexen 1.1",
       "HEXEN.EXE", "HEXEN.ORG", "HEXEN.CFG", "HEXCFG.ORG",
       923019L, hexen_patch, COUNT(hexen_patch),
       { 825292L, 825312L, 825332L, 825352L },
-      hexen_code, sizeof(hexen_code), HEXEN_CAVE }
+      hexen_code, sizeof(hexen_code), HEXEN_CAVE,
+      HEXEN_SMOOTH, HEXEN_STEP }
 };
 
 static byte copybuf[4096];
@@ -134,16 +143,34 @@ static int copyfile(const char *from, const char *to)
     return ok;
 }
 
-#define ORIGINAL 0
-#define PATCHED  1
-#define INVERTED 2
+typedef struct {
+    int patched;
+    int invert, speed;          /* both 0 if the game has no up/down look */
+    int wasd;                   /* built-in default keys are WASD */
+} state_t;
+
+static int same(const state_t *a, const state_t *b)
+{
+    return a->patched == b->patched && a->invert == b->invert
+        && a->speed == b->speed && a->wasd == b->wasd;
+}
+
+/* The added code, with the options filled in. */
+static void makecode(const game_t *g, const state_t *st, byte *code)
+{
+    memcpy(code, g->code, g->codelen);
+    code[INVERT] = (byte)st->invert;
+    code[g->smooth] = (byte)st->speed;
+    code[g->step] = (byte)(st->speed * 5);
+}
+
+static byte code[512], want[512];
 
 /* Reads the current state of the mouse code and the default keys.
    Returns 0 if any byte is not what we expect. */
-static int getstate(FILE *f, const game_t *g, int *mouse, int *wasd)
+static int getstate(FILE *f, const game_t *g, state_t *st)
 {
-    static byte code[512];
-    byte b[MAXPATCH], inv = 0;
+    byte b[MAXPATCH];
     int i, v, n = 0;
     unsigned u;
 
@@ -154,16 +181,19 @@ static int getstate(FILE *f, const game_t *g, int *mouse, int *wasd)
         else if (memcmp(b, p->before, p->len)) return 0;
     }
     if (n != 0 && n != g->npatches) return 0;
-    *mouse = n ? PATCHED : ORIGINAL;
+    st->patched = (n != 0);
+    st->invert = st->speed = 0;
 
     if (g->code) {
         if (g->codelen > sizeof(code) ||
             !readat(f, g->codeofs, code, g->codelen)) return 0;
         if (n) {
-            inv = code[INVERT];
-            code[INVERT] = 0;
-            if (inv > 1 || memcmp(code, g->code, g->codelen)) return 0;
-            if (inv) *mouse = INVERTED;
+            st->invert = code[INVERT];
+            st->speed = code[g->smooth];
+            if (st->invert > 1 || st->speed < 1 || st->speed > SPEED_MAX)
+                return 0;
+            makecode(g, st, want);
+            if (memcmp(code, want, g->codelen)) return 0;
         } else {
             for (u = 0; u < g->codelen; u++)
                 if (code[u]) return 0;
@@ -178,48 +208,55 @@ static int getstate(FILE *f, const game_t *g, int *mouse, int *wasd)
         else if (v != keystock[i]) return 0;
     }
     if (n != 0 && n != NKEYS) return 0;
-    *wasd = (n == NKEYS);
+    st->wasd = (n == NKEYS);
     return 1;
 }
 
-static int setstate(FILE *f, const game_t *g, int mouse, int wasd)
+static int setstate(FILE *f, const game_t *g, const state_t *st)
 {
-    static byte code[512];
     int i, ok = 1;
     byte b;
 
     if (g->code) {
         memset(code, 0, sizeof(code));
-        if (mouse) {
-            memcpy(code, g->code, g->codelen);
-            code[INVERT] = (byte)(mouse == INVERTED);
-        }
+        if (st->patched) makecode(g, st, code);
         if (!writeat(f, g->codeofs, code, g->codelen)) ok = 0;
     }
     for (i = 0; i < g->npatches; i++) {
         const patch_t *p = &g->patch[i];
-        if (!writeat(f, p->ofs, mouse ? p->after : p->before, p->len))
+        if (!writeat(f, p->ofs, st->patched ? p->after : p->before,
+                     p->len))
             ok = 0;
     }
     for (i = 0; i < NKEYS; i++) {
-        b = (byte)(wasd ? keywasd[i] : keystock[i]);
+        b = (byte)(st->wasd ? keywasd[i] : keystock[i]);
         if (!writeat(f, g->key[i], &b, 1)) ok = 0;
     }
     return ok;
 }
 
+static void showlook(const state_t *st)
+{
+    if (st->speed)
+        printf("  Up/down look: speed %d%s%s.\n", st->speed,
+               st->speed == SPEED_DEFAULT ? " (default)" : "",
+               st->invert ? ", inverted" : "");
+}
+
 /* Returns 1 if fine, 0 if not found, -1 on any problem. */
-static int doexe(const game_t *g, int undo, int dokeys, int invert)
+static int doexe(const game_t *g, int undo, int dokeys, int invert,
+                 int speed)
 {
     FILE *f;
     long size;
-    int mouse, wasd, wmouse, wwasd, ok;
+    int ok;
+    state_t cur, goal;
 
     f = fopen(g->exe, "rb");
     if (!f) return 0;
     fseek(f, 0L, SEEK_END);
     size = ftell(f);
-    if (size != g->size || !getstate(f, g, &mouse, &wasd)) {
+    if (size != g->size || !getstate(f, g, &cur)) {
         fclose(f);
         printf("%s: not the %s I know. Not changed.\n", g->exe, g->title);
         return -1;
@@ -227,14 +264,17 @@ static int doexe(const game_t *g, int undo, int dokeys, int invert)
     fclose(f);
     printf("%s: %s\n", g->exe, g->title);
 
-    wmouse = undo ? ORIGINAL : (invert && g->code) ? INVERTED : PATCHED;
-    wwasd = undo ? 0 : (dokeys ? 1 : wasd);
-    if (mouse == wmouse && wasd == wwasd) {
+    goal.patched = !undo;
+    goal.invert = (!undo && g->code) ? invert : 0;
+    goal.speed = (!undo && g->code) ? speed : 0;
+    goal.wasd = undo ? 0 : (dokeys ? 1 : cur.wasd);
+    if (same(&cur, &goal)) {
         printf("  Already %s.\n", undo ? "original" : "patched");
+        showlook(&goal);
         return 1;
     }
 
-    if (!undo && !mouse && !wasd && !exists(g->exebak)) {
+    if (!undo && !cur.patched && !cur.wasd && !exists(g->exebak)) {
         if (!copyfile(g->exe, g->exebak)) {
             printf("  Cannot write backup %s (disk full?). Not changed.\n",
                    g->exebak);
@@ -248,22 +288,20 @@ static int doexe(const game_t *g, int undo, int dokeys, int invert)
         printf("  Cannot write to it. Try: ATTRIB -R %s\n", g->exe);
         return -1;
     }
-    ok = setstate(f, g, wmouse, wwasd);
+    ok = setstate(f, g, &goal);
     if (fclose(f)) ok = 0;
 
     /* Read it back */
     f = ok ? fopen(g->exe, "rb") : NULL;
-    if (!f || !getstate(f, g, &mouse, &wasd)
-           || mouse != wmouse || wasd != wwasd) ok = 0;
+    if (!f || !getstate(f, g, &cur) || !same(&cur, &goal)) ok = 0;
     if (f) fclose(f);
     if (!ok) {
         printf("  WRITE ERROR! Restore it with: COPY %s %s\n",
                g->exebak, g->exe);
         return -1;
     }
-    printf(undo ? "  Restored to original.\n" :
-           wmouse == INVERTED ? "  Patched (inverted mouse).\n"
-                              : "  Patched.\n");
+    printf(undo ? "  Restored to original.\n" : "  Patched.\n");
+    showlook(&goal);
     return 1;
 }
 
@@ -371,24 +409,50 @@ static int usage(void)
     printf("Run it in your game directory (Doom, Doom II, Heretic, Hexen):\n\n"
            "  WASDLOOK      WASD keys, mouse turns (and looks up/down in\n"
            "                Heretic and Hexen)\n"
-           "  WASDLOOK /I   same, with up/down look inverted\n"
            "  WASDLOOK /M   only change the mouse, keep my keys\n"
-           "  WASDLOOK /U   undo everything\n");
+           "  WASDLOOK /U   undo everything\n\n"
+           "Heretic and Hexen only:\n\n"
+           "  /S:n          up/down look speed, 1 to %d. Lower is faster,\n"
+           "                the default is %d\n"
+           "  /I            invert up/down look\n\n"
+           "Options can be combined. Anything you leave out goes back to"
+           " its default.\n", SPEED_MAX, SPEED_DEFAULT);
     return 1;
+}
+
+/* Parses "/S:n" or "/Sn". Returns 0 if it is not valid. */
+static int parsespeed(const char *p)
+{
+    int n = 0;
+
+    if (*p == ':' || *p == '=') p++;
+    if (!*p) return 0;
+    for (; *p; p++) {
+        if (*p < '0' || *p > '9') return 0;
+        n = n * 10 + (*p - '0');
+        if (n > SPEED_MAX) return 0;
+    }
+    return n;
 }
 
 int main(int argc, char **argv)
 {
-    int undo = 0, dokeys = 1, invert = 0, found = 0, bad = 0, i, r;
+    int undo = 0, dokeys = 1, invert = 0, speed = SPEED_DEFAULT;
+    int found = 0, bad = 0, i, r;
     const char *lastcfg = "";
 
-    printf("WASDLOOK 2.0 - WASD and mouse patcher for DOS Doom, Heretic"
+    printf("WASDLOOK 2.1 - WASD and mouse patcher for DOS Doom, Heretic"
            " and Hexen\n\n");
     for (i = 1; i < argc; i++) {
-        if ((argv[i][0] != '/' && argv[i][0] != '-') || !argv[i][1]
-            || argv[i][2])
-            return usage();
-        switch (argv[i][1]) {
+        const char *a = argv[i];
+        if ((a[0] != '/' && a[0] != '-') || !a[1]) return usage();
+        if (a[1] == 's' || a[1] == 'S') {
+            speed = parsespeed(a + 2);
+            if (!speed) return usage();
+            continue;
+        }
+        if (a[2]) return usage();
+        switch (a[1]) {
         case 'u': case 'U': undo = 1; break;
         case 'm': case 'M': dokeys = 0; break;
         case 'i': case 'I': invert = 1; break;
@@ -398,7 +462,7 @@ int main(int argc, char **argv)
 
     for (i = 0; i < COUNT(games); i++) {
         const game_t *g = &games[i];
-        r = doexe(g, undo, dokeys, invert);
+        r = doexe(g, undo, dokeys, invert, speed);
         if (r) found = 1;
         if (r < 0) bad = 1;
         if (r > 0 && (undo || dokeys) && strcmp(lastcfg, g->cfg)) {

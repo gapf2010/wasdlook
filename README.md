@@ -36,13 +36,28 @@ No game files are included. You need your own copy of the games.
 | Command | Effect |
 |---|---|
 | `WASDLOOK` | Set WASD movement and the new mouse behavior |
-| `WASDLOOK /I` | Same, with up/down look inverted (Heretic and Hexen) |
 | `WASDLOOK /M` | Change only the mouse, keep your current keys |
+| `WASDLOOK /S:n` | Set the up/down look speed, from 1 to 50 (Heretic and Hexen) |
+| `WASDLOOK /I` | Invert up/down look (Heretic and Hexen) |
 | `WASDLOOK /U` | Undo everything |
 
-Options can be combined, for example `WASDLOOK /M /I`. If you run the patcher again, include `/I` again to keep the mouse inverted.
+Options can be combined, for example `WASDLOOK /S:6 /I`. You can run the patcher again at any time to change them, without undoing first. Anything you leave out goes back to its default, so include `/S` and `/I` every time if you use them.
 
-If `SETUP` changes the keys back later, run `WASDLOOK` again.
+### Look speed
+
+`/S` sets how many mouse counts it takes to move the view by one unit, so **lower is faster**:
+
+| Option | Up/down speed |
+|---|---|
+| `/S:4` | Twice as fast |
+| `/S:6` | A third faster |
+| `/S:8` | Default |
+| `/S:12` | A third slower |
+| `/S:16` | Half speed |
+
+This only affects looking up and down. The game's own mouse sensitivity setting changes both turning and looking.
+
+If `SETUP` changes the keys back later, run `WASDLOOK` again with the same options.
 
 ### Backups
 
@@ -82,7 +97,7 @@ Before changing anything, the patcher saves copies of the originals:
 |---|---|
 | Doom, Doom II | Played in DOSBox |
 | Heretic | Played in DOSBox, including recording a demo and replaying it on the unpatched game |
-| Hexen | New code checked in an emulator only, not yet played |
+| Hexen, including Deathkings of the Dark Citadel | Played in DOSBox |
 
 Multiplayer and real DOS hardware have not been tested. On plain DOS, load a mouse driver such as CTMOUSE before starting the game.
 
@@ -93,13 +108,14 @@ You need `WASDLOOK.C` and `HOOKS.H`, and [Open Watcom v2](https://github.com/ope
 With Open Watcom installed and its environment set up, run:
 
 ```
-wcl -0 -os -wx -mt -bcl=com WASDLOOK.C
+wcl -cc -0 -os -wx -mt -bcl=com WASDLOOK.C
 ```
 
 This creates a 16-bit `.COM` file.
 
 | Option | Meaning |
 |---|---|
+| `-cc` | Compile as C (on Linux, Open Watcom treats an uppercase `.C` file as C++) |
 | `-0` | Generate 8086 code |
 | `-os` | Optimize for size |
 | `-wx` | Enable all warnings |
@@ -115,7 +131,7 @@ export WATCOM="$HOME/open-watcom"
 export PATH="$WATCOM/binl64:$PATH"
 export INCLUDE="$WATCOM/h"
 
-wcl -0 -os -wx -mt -bcl=com WASDLOOK.C
+wcl -cc -0 -os -wx -mt -bcl=com WASDLOOK.C
 mv WASDLOOK.com WASDLOOK.COM
 ```
 
@@ -149,7 +165,7 @@ These games can already draw the view looking up or down, but only the keyboard 
 | `hook_move` | `P_MovePlayer` | Applies them to the player's view, within the game's limits |
 | `hook_land` | Landing code | Skips centering the view |
 
-Eight mouse counts move the view by one unit, and fractions are carried over to the next tic. One unit is one pixel at full view size.
+By default, eight mouse counts move the view by one unit (see `/S`), and fractions are carried over to the next tic. One unit is one pixel at full view size.
 
 The tic command has no field for this, so in single player the value travels in `consistancy`, which only network games use. See the comments in `HOOKS.ASM` for the details.
 
