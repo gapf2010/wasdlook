@@ -5,12 +5,13 @@
  * Patches, in the current directory:
  *   DOOM.EXE     The Ultimate Doom 1.9   (715493 bytes)
  *   DOOM2.EXE    Doom II 1.9             (709905 bytes)
+ *   DOOM2.EXE    Final Doom 1.9          (722629 bytes)
  *   HERETIC.EXE  Heretic 1.3             (728031 bytes)
  *   HEXEN.EXE    Hexen 1.1               (923019 bytes)
  * and the four movement keys in the matching .CFG file.
  *
  * What changes in the EXE:
- *   Doom, Doom II:   "forward += mousey;" is removed, so the mouse only
+ *   All Doom games:  "forward += mousey;" is removed, so the mouse only
  *                    turns.
  *   Heretic, Hexen:  the same, and vertical mouse motion looks up and
  *                    down instead. See HOOKS.ASM.
@@ -51,6 +52,11 @@ static const patch_t doom2_patch[] = {
       { 0x01, 0xC5, 0x89, 0x2C, 0x24, 0x85, 0xFF, 0x74, 0x0B },
       { 0x90, 0x90, 0x89, 0x2C, 0x24, 0x85, 0xFF, 0x74, 0x0B } } };
 
+static const patch_t final_patch[] = {
+    { 404089L, 9,
+      { 0x01, 0xC5, 0x89, 0x2C, 0x24, 0x85, 0xFF, 0x74, 0x0B },
+      { 0x90, 0x90, 0x89, 0x2C, 0x24, 0x85, 0xFF, 0x74, 0x0B } } };
+
 /* Scancodes, as stored in the .CFG and in the EXE's defaults table */
 static const char *keyname[NKEYS] =
     { "key_up", "key_down", "key_strafeleft", "key_straferight" };
@@ -80,6 +86,8 @@ typedef struct {
 #define SPEED_DEFAULT 8
 #define SPEED_MAX 50
 
+/* Games that share an EXE name must be next to each other. They are told
+   apart by size. */
 static const game_t games[] = {
     { "The Ultimate Doom 1.9",
       "DOOM.EXE", "DOOM.ORG", "DEFAULT.CFG", "DEFAULT.ORG",
@@ -89,6 +97,10 @@ static const game_t games[] = {
       "DOOM2.EXE", "DOOM2.ORG", "DEFAULT.CFG", "DEFAULT.ORG",
       709905L, doom2_patch, COUNT(doom2_patch),
       { 632760L, 632780L, 632800L, 632820L }, NULL, 0, 0L, 0, 0 },
+    { "Final Doom 1.9 (TNT: Evilution / The Plutonia Experiment)",
+      "DOOM2.EXE", "DOOM2.ORG", "DEFAULT.CFG", "DEFAULT.ORG",
+      722629L, final_patch, COUNT(final_patch),
+      { 638972L, 638992L, 639012L, 639032L }, NULL, 0, 0L, 0, 0 },
     { "Heretic 1.3",
       "HERETIC.EXE", "HERETIC.ORG", "HERETIC.CFG", "HERCFG.ORG",
       728031L, heretic_patch, COUNT(heretic_patch),
@@ -243,7 +255,8 @@ static void showlook(const state_t *st)
                st->invert ? ", inverted" : "");
 }
 
-/* Returns 1 if fine, 0 if not found, -1 on any problem. */
+/* G is the first game with this EXE name. Returns 1 if fine, 0 if not
+   found, -1 on any problem. */
 static int doexe(const game_t *g, int undo, int dokeys, int invert,
                  int speed)
 {
@@ -256,9 +269,11 @@ static int doexe(const game_t *g, int undo, int dokeys, int invert,
     if (!f) return 0;
     fseek(f, 0L, SEEK_END);
     size = ftell(f);
+    while (size != g->size && g + 1 < games + COUNT(games)
+           && !strcmp(g[1].exe, g->exe)) g++;
     if (size != g->size || !getstate(f, g, &cur)) {
         fclose(f);
-        printf("%s: not the %s I know. Not changed.\n", g->exe, g->title);
+        printf("%s: not a version I know. Not changed.\n", g->exe);
         return -1;
     }
     fclose(f);
@@ -406,7 +421,8 @@ static int docfg(const char *cfg, const char *bak, int undo)
 
 static int usage(void)
 {
-    printf("Run it in your game directory (Doom, Doom II, Heretic, Hexen):\n\n"
+    printf("Run it in your game directory (Doom, Doom II, Final Doom,\n"
+           "Heretic or Hexen):\n\n"
            "  WASDLOOK      WASD keys, mouse turns (and looks up/down in\n"
            "                Heretic and Hexen)\n"
            "  WASDLOOK /M   only change the mouse, keep my keys\n"
@@ -441,7 +457,7 @@ int main(int argc, char **argv)
     int found = 0, bad = 0, i, r;
     const char *lastcfg = "";
 
-    printf("WASDLOOK 2.1 - WASD and mouse patcher for DOS Doom, Heretic"
+    printf("WASDLOOK 2.2 - WASD and mouse patcher for DOS Doom, Heretic"
            " and Hexen\n\n");
     for (i = 1; i < argc; i++) {
         const char *a = argv[i];
@@ -462,6 +478,7 @@ int main(int argc, char **argv)
 
     for (i = 0; i < COUNT(games); i++) {
         const game_t *g = &games[i];
+        if (i && !strcmp(g->exe, g[-1].exe)) continue;
         r = doexe(g, undo, dokeys, invert, speed);
         if (r) found = 1;
         if (r < 0) bad = 1;

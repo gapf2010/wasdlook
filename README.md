@@ -1,9 +1,9 @@
 # WASDLOOK
 
-A small DOS patcher that gives the original Doom, Doom II, Heretic and Hexen modern-style controls:
+A small DOS patcher that gives the original Doom, Doom II, Final Doom, Heretic and Hexen modern-style controls:
 
 - **WASD** to move and strafe
-- **Doom and Doom II:** the mouse only turns left and right. Moving it up or down no longer walks you forward or backward
+- **Doom, Doom II and Final Doom:** the mouse only turns left and right. Moving it up or down no longer walks you forward or backward
 - **Heretic and Hexen:** smooth mouselook. The mouse turns, and also looks up and down
 
 It patches the original DOS executables directly. Nothing stays resident in memory, there is no source port involved, and every change can be undone.
@@ -14,10 +14,13 @@ It patches the original DOS executables directly. Nothing stays resident in memo
 |---|---|---|---|
 | The Ultimate Doom 1.9 | `DOOM.EXE` | 715,493 | `742a5f9953871687341e3794468894d8` |
 | Doom II 1.9 | `DOOM2.EXE` | 709,905 | `e2382b7dc47ae2433d26b6e6bc312999` |
+| Final Doom 1.9 (TNT: Evilution and The Plutonia Experiment) | `DOOM2.EXE` | 722,629 | `f006de4fd282ba61d7d0af41a993f9ba` |
 | Heretic 1.3 | `HERETIC.EXE` | 728,031 | `8f7b6ba0ca9f78f5f9004a3ec946acd1` |
 | Hexen 1.1 | `HEXEN.EXE` | 923,019 | `dfe619e8c6e3339359d62cda11e5375b` |
 
 The patcher checks the file size and the bytes it is about to change. If they don't match, it leaves the file alone. If you have an older version, update the game first.
+
+The DOS versions of TNT and Plutonia share one executable, also named `DOOM2.EXE`. The patcher tells it apart from Doom II by itself. Run it in each game's directory. Final Doom was later re-released with a slightly different executable, which is not supported.
 
 No game files are included. You need your own copy of the games.
 
@@ -77,7 +80,7 @@ Before changing anything, the patcher saves copies of the originals:
 
 ## Notes
 
-- **Running:** in Doom and Doom II, either Shift key works with the default `key_speed` setting (54).
+- **Running:** in the Doom games, either Shift key works with the default `key_speed` setting (54).
 - **Other mouse buttons:** these are not changed. By default, holding the right button makes the mouse strafe instead of turn, and the middle button walks forward.
 - **Cheat codes:** typing a code that contains W, A, S or D also moves you slightly.
 - **Read-only files:** if the patcher cannot write to the executable, run `ATTRIB -R` on it and try again.
@@ -95,7 +98,7 @@ Before changing anything, the patcher saves copies of the originals:
 
 | Game | Status |
 |---|---|
-| Doom, Doom II | Played in DOSBox |
+| Doom, Doom II, Final Doom | Played in DOSBox |
 | Heretic | Played in DOSBox, including recording a demo and replaying it on the unpatched game |
 | Hexen, including Deathkings of the Dark Citadel | Played in DOSBox |
 
@@ -145,7 +148,7 @@ python3 mkhooks.py
 
 ## How it works
 
-### Doom and Doom II
+### Doom, Doom II and Final Doom
 
 On every game tic, Doom's `G_BuildTiccmd` function adds the vertical mouse motion to the player's forward movement:
 
@@ -153,7 +156,7 @@ On every game tic, Doom's `G_BuildTiccmd` function adds the vertical mouse motio
 forward += mousey;
 ```
 
-In both executables this compiles to a single two-byte instruction (`01 C5`, `add ebp, eax`), which the patcher replaces with two NOPs. It is at offset `0x62199` in `DOOM.EXE` and `0x61F79` in `DOOM2.EXE`. The horizontal motion is handled separately, so turning is not affected.
+In all three executables this compiles to a single two-byte instruction (`01 C5`, `add ebp, eax`), which the patcher replaces with two NOPs. It is at offset `0x62199` in `DOOM.EXE`, `0x61F79` in Doom II's `DOOM2.EXE` and `0x62A79` in Final Doom's. The horizontal motion is handled separately, so turning is not affected.
 
 ### Heretic and Hexen
 
