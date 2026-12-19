@@ -1,10 +1,11 @@
 # WASDLOOK
 
-A small DOS patcher that gives the original Doom, Doom II, Final Doom, Heretic, Hexen, Blake Stone: Aliens of Gold and Blake Stone: Planet Strike modern-style controls:
+A small DOS patcher that gives the original Doom, Doom II, Final Doom, Heretic, Hexen, Blake Stone: Aliens of Gold, Blake Stone: Planet Strike and Corridor 7 modern-style controls:
 
 - **Doom, Doom II and Final Doom:** the mouse only turns left and right. Moving it up or down no longer walks you forward or backward
 - **Heretic and Hexen:** smooth mouselook. The mouse turns, and also looks up and down
 - **Blake Stone: Aliens of Gold and Planet Strike:** the mouse only turns, as in Doom
+- **Corridor 7:** the mouse only turns, as in Doom
 - **WASD movement** in all of them, if you want it (`/K`)
 
 It patches the original DOS executables directly. Nothing stays resident in memory, there is no source port involved, and every change can be undone.
@@ -22,6 +23,7 @@ It patches the original DOS executables directly. Nothing stays resident in memo
 | Blake Stone: Aliens of Gold 2.1 (GOG) | `BS_AOG.EXE` | 139,809 | `ca183204b1fe7c450c079335d4cc7beb` |
 | Blake Stone: Aliens of Gold 3.0 | `BS_AOG.EXE` | 139,809 | `d2ca55880151dc99862d983bff490954` |
 | Blake Stone: Planet Strike 1.01 | `BS_FIRE.EXE` | 144,390 | `ad4be485eb699f7b5185205acaa9d74e` |
+| Corridor 7: Alien Invasion, CD version | `CORR7CD.EXE` | 250,776 | `a3490091ed18760ef9b8e34ea15ca34e` |
 
 The patcher checks the file size and the bytes it is about to change. If they don't match, it leaves the file alone. If you have an older version, update the game first.
 
@@ -83,11 +85,12 @@ Before changing anything, the patcher saves copies of the originals:
 | `HEXEN.EXE` | `HEXEN.ORG` |
 | `BS_AOG.EXE` | `BS_AOG.ORG` |
 | `BS_FIRE.EXE` | `BS_FIRE.ORG` |
+| `CORR7CD.EXE` | `CORR7CD.ORG` |
 | `DEFAULT.CFG` | `DEFAULT.ORG` |
 | `HERETIC.CFG` | `HERCFG.ORG` |
 | `HEXEN.CFG` | `HEXCFG.ORG` |
 
-`/U` restores the original bytes in the executable, and your previous movement keys if you used `/K`. For Blake Stone, it copies `BS_AOG.ORG` or `BS_FIRE.ORG` back (see below). It leaves the `.ORG` files in place.
+`/U` restores the original bytes in the executable, and your previous movement keys if you used `/K`. For Blake Stone and Corridor 7, it copies the `.ORG` file back (see below). It leaves the `.ORG` files in place.
 
 ## Notes
 
@@ -111,6 +114,15 @@ These notes apply to both Aliens of Gold and Planet Strike.
 - **The keys are set in the game's config file** (`CONFIG.BS6` for Aliens of Gold, `CONFIG.VSI` for Planet Strike), and in the game's defaults for when there is no `CONFIG.BS6` yet. If you changed the movement keys or the use key in the game's menu, `/K` leaves that one as it is. With your own movement keys, your left and right keys strafe instead of turning.
 - `/S` and `/I` do nothing in Blake Stone.
 
+### Corridor 7
+
+- **WASD (`/K`)** works as in Blake Stone: A and D strafe while the mouse turns, at the original keyboard strafing speed, and faster while running. Holding the strafe key works as before.
+- **The run key only makes you faster.** In the original, holding the run key with the mouse enabled also walks you forward. `/K` removes that, so running works as in the other games. Without `/K` it is left as it is.
+- **S's own action moves to Z.** By default S toggles one of the on-screen displays, which would happen every time you walk back. `/K` moves it to Z.
+- **The keys are set in `CONFIG.DAT`**, and in the game's defaults for when there is no `CONFIG.DAT` yet. If you changed them in the game's menu, `/K` leaves them as they are. The game's controls menu accepts E, so bind "use" there if you want it on E.
+- **Undo** copies `CORR7CD.ORG` back, and sets the keys back to the arrows and S. If the backup is missing, it removes the patch from the file instead, which gives the same original.
+- `/S` and `/I` do nothing in Corridor 7.
+
 ### Heretic and Hexen
 
 - **Look range:** the limits are the game's own, the same as with the look keys. The look keys and the center-view key still work.
@@ -129,6 +141,7 @@ These notes apply to both Aliens of Gold and Planet Strike.
 | Hexen, including Deathkings of the Dark Citadel | Played in DOSBox |
 | Blake Stone: Aliens of Gold 2.1 and 3.0 | Played in DOSBox |
 | Blake Stone: Planet Strike 1.01 | Played in DOSBox |
+| Corridor 7, CD version | Mouse: played in DOSBox. WASD: new code checked in an emulator only, not yet played |
 
 Multiplayer and real DOS hardware have not been tested. On plain DOS, load a mouse driver such as CTMOUSE before starting the game.
 
@@ -168,7 +181,7 @@ mv WASDLOOK.com WASDLOOK.COM
 
 ### Changing the mouselook code
 
-`HOOKS.H` is generated from `HOOKS.ASM`, the code that gets added to Heretic and Hexen, and `BLAKE.ASM`, the strafing code for both Blake Stone games. You only need this step if you change one of them. It requires Python 3 and [NASM](https://www.nasm.us/):
+`HOOKS.H` is generated from `HOOKS.ASM`, the code that gets added to Heretic and Hexen, and `BLAKE.ASM`, the strafing code for both Blake Stone games, and `CORR7.ASM`, the strafing code for Corridor 7. You only need this step if you change one of them. It requires Python 3 and [NASM](https://www.nasm.us/):
 
 ```
 python3 mkhooks.py
@@ -222,6 +235,17 @@ With `/K`, the patcher also:
 The keyboard strafing is turned off during demo playback, so the game's demos play as recorded.
 
 Every state of the file (original, unpacked, mouse only, WASD) is recognized by its size and CRC-32, with the patch sites counted as original, and then by the bytes at each site.
+
+### Corridor 7
+
+Corridor 7 also uses the Wolfenstein 3D engine, and its executable is not compressed. Its `PollMouseMove` adds the vertical mouse motion to the forward movement in one place, a four-byte `add [controly], ax` at offset `0xCFD8`, which the patcher replaces with four NOPs. The file is recognized the same way as Blake Stone's.
+
+With `/K`, the patcher also:
+
+- removes the four places in `PollKeyboardMove` where the left and right keys turn the player
+- removes the forward movement that `PollMouseMove` adds while the run key is held
+- replaces the first 150 bytes of the strafing code in `ControlMovement` with `CORR7.ASM`. Like `BLAKE.ASM`, it strafes with the left and right keys and then lets the mouse turn. On the levels where the game uses its own speed function, the original speed calculation is reused
+- sets the default movement keys to WASD, and moves the default for S's action to Z
 
 ### Keys
 

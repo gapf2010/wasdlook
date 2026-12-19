@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Assembles HOOKS.ASM and BLAKE.ASM and writes HOOKS.H, the patch tables
-for WASDLOOK.C.
+"""Assembles HOOKS.ASM, BLAKE.ASM and CORR7.ASM and writes HOOKS.H, the patch
+tables for WASDLOOK.C.
 
-Needs NASM. You only need this if you change HOOKS.ASM or BLAKE.ASM.
+Needs NASM. You only need this if you change one of the .ASM files.
 """
 import os, struct, subprocess, tempfile
 
@@ -145,24 +145,50 @@ BLAKE = {
         (0x454e8 + 0x3e00, '3900', None, '1200'),
         ],
         orig=PSORIG),
+    # Corridor 7 (CD version): not packed
+    'C7': dict(name='corr7', asm='CORR7.ASM', region=0x118b7 + 0x4200,
+        sites=[
+        (0x8dd8 + 0x4200, '0106078f', NOP4, NOP4),      # controly +=
+        (0x8de1 + 0x4200, '7412', None, 'eb12'),        # run = walk forward
+        (0x8cf5 + 0x4200, '2bd0', None, '9090'),        # controlx -= (run)
+        (0x8d17 + 0x4200, '03d0', None, '9090'),        # controlx += (run)
+        (0x8d78 + 0x4200, '2bd0', None, '9090'),        # controlx -=
+        (0x8d97 + 0x4200, '03d0', None, '9090'),        # controlx +=
+        (0x36100 + 0x4200, '48004d0050004b00', None,   # default dirscan
+         '110020001f001e00'),
+        (0x36122 + 0x4200, '1f00', None, '2c00'),       # button 13: S -> Z
+        ],
+        orig=('833e058f007503e9c800833e098f007e5a8b442c05a6ff8bf80bff7d0481c768'
+             '01833ec080057c20a1098f9950529a26091723595b9aae130000525057900ee8'
+             'e80b83c406e9c300a1098f99505233d2b89600595b9aae130000525057900ee8'
+             'c80b83c406e9a300e9a000833e098f007c03e996008b442c055a008bf881ff68'
+             '017c0481ef6801833ec080057c21a1098ff7d8995052')),
 }
 
-out.append('/* Blake Stone: Aliens of Gold and Planet Strike */')
-for ver, g in BLAKE.items():
+def blakecode(ver, g):
+    """Assembles BLAKE.ASM or CORR7.ASM for one game: the replaced
+    ControlMovement area."""
     with tempfile.TemporaryDirectory() as tmp:
         binfile = os.path.join(tmp, 'blake.bin')
         cmd = ['nasm', '-f', 'bin', '-o', binfile,
-               os.path.join(here, 'BLAKE.ASM')]
+               os.path.join(here, g.get('asm', 'BLAKE.ASM'))]
         if ver in ('V30', 'PS'):
             cmd.insert(3, '-D' + ver)
         subprocess.check_call(cmd)
         code = open(binfile, 'rb').read()
     orig = bytes.fromhex(g['orig'])
     assert len(code) == len(orig)
+    return (g['region'], orig, None, code)
+
+
+out.append('/* Wolfenstein 3D engine games: Blake Stone: Aliens of Gold,')
+out.append('   Blake Stone: Planet Strike and Corridor 7 */')
+for ver, g in BLAKE.items():
     sites = [(ofs, bytes.fromhex(o), bytes.fromhex(m) if m else None,
               bytes.fromhex(w)) for ofs, o, m, w in g['sites']]
-    sites.append((g['region'], orig, None, code))
-    low = 'blake' + ver.lower().replace('v', '')
+    low = g.get('name', 'blake' + ver.lower().replace('v', ''))
+    if g['region'] is not None:
+        sites.append(blakecode(ver, g))
     arrays = []
     for i, (ofs, o, m, w) in enumerate(sites):
         for kind, b in (('o', o), ('m', m), ('w', w)):
@@ -178,3 +204,4 @@ for ver, g in BLAKE.items():
     out.append('')
 
 open(os.path.join(here, 'HOOKS.H'), 'w').write('\n'.join(out))
+

@@ -10,6 +10,7 @@
  *   HEXEN.EXE    Hexen 1.1               (923019 bytes)
  *   BS_AOG.EXE   Blake Stone: Aliens of Gold 2.1 and 3.0
  *   BS_FIRE.EXE  Blake Stone: Planet Strike 1.01
+ *   CORR7CD.EXE  Corridor 7: Alien Invasion, CD version
  * and, with /K, the four movement keys in the matching .CFG file.
  *
  * What changes in the EXE:
@@ -20,6 +21,7 @@
  *   Blake Stone:     the same as Doom, and with /K strafing keys. Its EXE
  *                    is packed with LZEXE, so it is unpacked first. See the
  *                    Blake Stone section and BLAKE.ASM.
+ *   Corridor 7:      the same as Blake Stone, not packed. See CORR7.ASM.
  *   All, with /K:    the built-in default movement keys become WASD. The
  *                    games only use these when there is no .CFG file.
  *
@@ -73,6 +75,32 @@ static const char *keyname[NKEYS] =
     { "key_up", "key_down", "key_strafeleft", "key_straferight" };
 static const int keystock[NKEYS] = { 72, 80, 51, 52 };  /* Up Down , . */
 static const int keywasd[NKEYS]  = { 17, 31, 30, 32 };  /* W  S    A D */
+
+/* The config file keys that /K changes. Blake Stone's CONFIG.BS6 and
+   CONFIG.VSI keep the four movement keys as words at offset 696: forward,
+   right, back, left. Then come the button keys: attack, strafe, run,
+   use... The game's controls menu does not accept Q, W or E, so /K sets
+   the use key here. Corridor 7's CONFIG.DAT has the same layout at offset
+   212; its 14th button is on S, which /K moves to Z. */
+
+typedef struct {
+    long ofs;
+    unsigned len;
+    const char *what, *stockname, *wasdname;
+    byte stock[8], wasd[8];
+} bscfg_t;
+
+static const bscfg_t bscfg[] = {
+    { 696L, 8, "movement keys", "the arrows", "WASD",
+      { 72, 0, 77, 0, 80, 0, 75, 0 }, { 17, 0, 32, 0, 31, 0, 30, 0 } },
+    { 710L, 2, "use key", "Space", "E", { 57, 0 }, { 18, 0 } }
+};
+
+static const bscfg_t c7cfg[] = {
+    { 212L, 8, "movement keys", "the arrows", "WASD",
+      { 72, 0, 77, 0, 80, 0, 75, 0 }, { 17, 0, 32, 0, 31, 0, 30, 0 } },
+    { 246L, 2, "S key's action", "S", "Z", { 31, 0 }, { 44, 0 } }
+};
 
 typedef struct {
     const char *title;
@@ -449,8 +477,10 @@ static int docfg(const char *cfg, const char *bak, int undo)
 
 typedef struct {
     const char *title;
-    const char *exe, *bak, *cfg;
-    long packsize, unpsize;
+    const char *exe, *bak, *cfg;    /* cfg NULL: no /K yet */
+    const bscfg_t *keys;
+    int nkeys;
+    long packsize, unpsize;         /* packsize 0: the EXE is not packed */
     unsigned long packcrc, unpcrc;
     const bsite_t *site;
     int nsites;
@@ -459,20 +489,31 @@ typedef struct {
 static const blake_t blakes[] = {
     { "Blake Stone: Aliens of Gold 3.0",
       "BS_AOG.EXE", "BS_AOG.ORG", "CONFIG.BS6",
+      bscfg, COUNT(bscfg),
       139809L, 346224L, 0x7C401197UL, 0x654632DDUL,
       blake30_site, COUNT(blake30_site) },
     { "Blake Stone: Aliens of Gold 2.1",
       "BS_AOG.EXE", "BS_AOG.ORG", "CONFIG.BS6",
+      bscfg, COUNT(bscfg),
       139809L, 346176L, 0x23DA7B5AUL, 0xF4E26940UL,
       blakegog_site, COUNT(blakegog_site) },
     { "Blake Stone: Planet Strike 1.01",
       "BS_FIRE.EXE", "BS_FIRE.ORG", "CONFIG.VSI",
+      bscfg, COUNT(bscfg),
       144390L, 355408L, 0xF8293A7FUL, 0x415BA3F2UL,
-      blakeps_site, COUNT(blakeps_site) }
+      blakeps_site, COUNT(blakeps_site) },
+    { "Corridor 7: Alien Invasion (CD version)",
+      "CORR7CD.EXE", "CORR7CD.ORG", "CONFIG.DAT",
+      c7cfg, COUNT(c7cfg),
+      0L, 250776L, 0UL, 0x5B316170UL,
+      corr7_site, COUNT(corr7_site) }
 };
 
 /* The game being patched: set from blakes[] before calling doblake */
 static const char *blakeexe, *blakebak, *bscfgname;
+static const bscfg_t *curkeys;  /* and its config file keys */
+static int ncurkeys;
+static int blakekeys;           /* set by doblake: the game supports /K */
 static const char tmpexe[] = "WASDLOOK.$$$";
 
 static unsigned long crctab[256];
@@ -716,8 +757,8 @@ static byte sitebuf[256];
 
 static const blake_t *blakeid(const char *name, int *state)
 {
-    long size;
-    unsigned long crc;
+    long size, msize;
+    unsigned long crc, mcrc;
     int i, s, st, ok;
     FILE *f;
 
@@ -725,12 +766,12 @@ static const blake_t *blakeid(const char *name, int *state)
     for (i = 0; i < COUNT(blakes); i++) {
         const blake_t *b = &blakes[i];
         if (strcmp(b->exe, blakeexe)) continue;
-        if (size == b->packsize && crc == b->packcrc) {
+        if (b->packsize && size == b->packsize && crc == b->packcrc) {
             *state = BS_PACKED;
             return b;
         }
-        if (size != b->unpsize || !crcfile(name, b, &size, &crc)
-            || crc != b->unpcrc) continue;
+        if (size != b->unpsize || !crcfile(name, b, &msize, &mcrc)
+            || mcrc != b->unpcrc) continue;
         f = fopen(name, "rb");
         if (!f) return NULL;
         for (st = BS_UNPACKED; st <= BS_WASD; st++) {
@@ -762,24 +803,6 @@ static int setsites(const char *name, const blake_t *b, int state)
     return ok;
 }
 
-/* CONFIG.BS6 and CONFIG.VSI keep the four movement keys as words at offset 696:
-   forward, right, back, left. Then come the button keys: attack, strafe,
-   run, use... The game's controls menu does not accept Q, W or E, so
-   /K sets them here. */
-
-typedef struct {
-    long ofs;
-    unsigned len;
-    const char *what;
-    byte stock[8], wasd[8];
-} bscfg_t;
-
-static const bscfg_t bscfg[] = {
-    { 696L, 8, "movement keys",
-      { 72, 0, 77, 0, 80, 0, 75, 0 }, { 17, 0, 32, 0, 31, 0, 30, 0 } },
-    { 710L, 2, "use key", { 57, 0 }, { 18, 0 } }      /* Space, E */
-};
-
 static int blakecfg(int undo)
 {
     FILE *f;
@@ -789,12 +812,12 @@ static int blakecfg(int undo)
     f = fopen(bscfgname, "r+b");
     if (!f) {
         if (!undo)
-            printf("%s: not found. The game will start with WASD, and E"
-                   " to use.\n", bscfgname);
+            printf("%s: not found. The game will start with the new keys."
+                   "\n", bscfgname);
         return 1;
     }
-    for (i = 0; i < COUNT(bscfg); i++) {
-        const bscfg_t *c = &bscfg[i];
+    for (i = 0; i < ncurkeys; i++) {
+        const bscfg_t *c = &curkeys[i];
         const byte *from = undo ? c->wasd : c->stock;
         const byte *to = undo ? c->stock : c->wasd;
 
@@ -818,10 +841,10 @@ static int blakecfg(int undo)
         }
         if (undo)
             printf("%s: %s set back to %s.\n", bscfgname, c->what,
-                   i ? "Space" : "the arrows");
+                   c->stockname);
         else
             printf("%s: %s set to %s.\n", bscfgname, c->what,
-                   i ? "E" : "WASD");
+                   c->wasdname);
     }
     if (fclose(f)) ok = -1;
     return ok;
@@ -843,8 +866,9 @@ static int bsresult(const blake_t *b, int want)
 static int doblake(int undo, int dokeys)
 {
     const blake_t *b, *b2;
-    int state, state2, want, r;
+    int state, state2, want, orig;
 
+    blakekeys = 0;
     if (!exists(blakeexe)) return 0;
     b = blakeid(blakeexe, &state);
     if (!b) {
@@ -853,20 +877,22 @@ static int doblake(int undo, int dokeys)
     }
     printf("%s: %s\n", blakeexe, b->title);
     hadwasd = (state == BS_WASD);
+    blakekeys = (b->cfg != NULL);
+    orig = b->packsize ? BS_PACKED : BS_UNPACKED;   /* the original state */
 
     if (undo) {
-        if (state == BS_PACKED) {
+        if (state == orig) {
             printf("  Already original.\n");
             return 1;
         }
         b2 = blakeid(blakebak, &state2);
-        if (b2 == b && state2 == BS_PACKED) {
+        if (b2 == b && state2 == orig) {
             if (!copyfile(blakebak, blakeexe)) {
                 printf("  Cannot write. Restore it with: COPY %s %s\n",
                        blakebak, blakeexe);
                 return -1;
             }
-            if (bsresult(b, BS_PACKED) < 0) return -1;
+            if (bsresult(b, orig) < 0) return -1;
             printf("  Restored to original.\n");
             return 1;
         }
@@ -876,25 +902,27 @@ static int doblake(int undo, int dokeys)
         }
         if (!setsites(blakeexe, b, BS_UNPACKED)
             || bsresult(b, BS_UNPACKED) < 0) return -1;
-        printf("  Restored. %s was not found, so the game stays unpacked."
-               "\n  It works the same.\n", blakebak);
+        if (orig == BS_UNPACKED)
+            printf("  Restored to original.\n");
+        else
+            printf("  Restored. %s was not found, so the game stays"
+                   " unpacked.\n  It works the same.\n", blakebak);
         return 1;
     }
 
+    if (dokeys && !b->cfg) {
+        printf("  /K is not supported for this game yet. Only the mouse is"
+               " changed.\n");
+        dokeys = 0;
+    }
     want = (dokeys || state == BS_WASD) ? BS_WASD : BS_MOUSE;
     if (state == want) {
         printf("  Already patched.\n");
         return 1;
     }
-    if (state != BS_PACKED) {
-        r = setsites(blakeexe, b, want);
-        if (!r || bsresult(b, want) < 0) return -1;
-        printf("  Patched.\n");
-        return 1;
-    }
 
-    /* Packed: back up, unpack to a temporary file, patch, check, swap */
-    if (!exists(blakebak)) {
+    /* Back up the original first */
+    if (state == orig && !exists(blakebak)) {
         if (!copyfile(blakeexe, blakebak)) {
             printf("  Cannot write backup %s (disk full?). Not changed.\n",
                    blakebak);
@@ -902,6 +930,15 @@ static int doblake(int undo, int dokeys)
         }
         printf("  Backup saved as %s\n", blakebak);
     }
+
+    if (state != BS_PACKED) {
+        if (!setsites(blakeexe, b, want) || bsresult(b, want) < 0)
+            return -1;
+        printf("  Patched.\n");
+        return 1;
+    }
+
+    /* Packed: unpack to a temporary file, patch, check, swap */
     printf("  Unpacking...\n");
     if (!unlzexe(blakeexe, tmpexe) || !setsites(tmpexe, b, want)
         || blakeid(tmpexe, &state2) != b || state2 != want) {
@@ -921,7 +958,7 @@ static int doblake(int undo, int dokeys)
 static int usage(void)
 {
     printf("Run it in your game directory (Doom, Doom II, Final Doom,\n"
-           "Heretic, Hexen or Blake Stone):\n\n"
+           "Heretic, Hexen, Blake Stone or Corridor 7):\n\n"
            "  WASDLOOK      mouse only turns (and looks up/down in\n"
            "                Heretic and Hexen). Keys are not changed\n"
            "  WASDLOOK /K   same, and set the movement keys to WASD\n"
@@ -953,11 +990,11 @@ static int parsespeed(const char *p)
 int main(int argc, char **argv)
 {
     int undo = 0, dokeys = 0, invert = 0, speed = SPEED_DEFAULT;
-    int found = 0, bad = 0, i, r;
+    int found = 0, keyfound = 0, bad = 0, i, r;
     const char *lastcfg = "";
 
     printf("WASDLOOK 2.4 - mouse and WASD patcher for DOS Doom, Heretic,"
-           " Hexen and Blake Stone\n\n");
+           " Hexen,\nBlake Stone and Corridor 7\n\n");
     for (i = 1; i < argc; i++) {
         const char *a = argv[i];
         if ((a[0] != '/' && a[0] != '-') || !a[1]) return usage();
@@ -980,7 +1017,7 @@ int main(int argc, char **argv)
         const game_t *g = &games[i];
         if (i && !strcmp(g->exe, g[-1].exe)) continue;
         r = doexe(g, undo, dokeys, invert, speed);
-        if (r) found = 1;
+        if (r) found = keyfound = 1;
         if (r < 0) bad = 1;
         if (r > 0 && (undo ? hadwasd : dokeys) && strcmp(lastcfg, g->cfg)) {
             lastcfg = g->cfg;
@@ -992,17 +1029,21 @@ int main(int argc, char **argv)
         blakeexe = blakes[i].exe;
         blakebak = blakes[i].bak;
         bscfgname = blakes[i].cfg;
+        curkeys = blakes[i].keys;
+        ncurkeys = blakes[i].nkeys;
         r = doblake(undo, dokeys);
         if (r) found = 1;
+        if (r && blakekeys) keyfound = 1;
         if (r < 0) bad = 1;
-        if (r > 0 && (undo ? hadwasd : dokeys) && blakecfg(undo) < 0)
+        if (r > 0 && blakekeys && (undo ? hadwasd : dokeys)
+            && blakecfg(undo) < 0)
             bad = 1;
     }
     if (!found) {
         printf("No supported game here.\n\n");
         return usage();
     }
-    if (found && !undo && !dokeys)
+    if (keyfound && !undo && !dokeys)
         printf("\nMovement keys were not changed. Use /K to set them to"
                " WASD.\n");
     return bad ? 2 : 0;
