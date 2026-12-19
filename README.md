@@ -141,7 +141,7 @@ These notes apply to both Aliens of Gold and Planet Strike.
 | Hexen, including Deathkings of the Dark Citadel | Played in DOSBox |
 | Blake Stone: Aliens of Gold 2.1 and 3.0 | Played in DOSBox |
 | Blake Stone: Planet Strike 1.01 | Played in DOSBox |
-| Corridor 7, CD version | Mouse: played in DOSBox. WASD: new code checked in an emulator only, not yet played |
+| Corridor 7, CD version | Played in DOSBox |
 
 Multiplayer and real DOS hardware have not been tested. On plain DOS, load a mouse driver such as CTMOUSE before starting the game.
 
