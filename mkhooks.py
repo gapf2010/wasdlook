@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Assembles HOOKS.ASM and writes HOOKS.H, the patch tables for WASDLOOK.C.
+"""Assembles HOOKS.ASM and BLAKE.ASM and writes HOOKS.H, the patch tables
+for WASDLOOK.C.
 
-Needs NASM. You only need this if you change HOOKS.ASM.
+Needs NASM. You only need this if you change HOOKS.ASM or BLAKE.ASM.
 """
 import os, struct, subprocess, tempfile
 
@@ -76,4 +77,104 @@ for game, g in GAMES.items():
     out.append('#define %s_SMOOTH %d' % (game, speed[0]))
     out.append('#define %s_STEP %d' % (game, speed[1]))
     out.append('')
+# ---------------------------------------------------------------------------
+# Blake Stone: Aliens of Gold. Offsets are in the unpacked EXE file. Each
+# site has its original bytes, its bytes with the mouse patch, and its
+# bytes with /K (WASD). None means the same as the original.
+
+NOP4 = '90909090'
+PSORIG = ('833edec7007503e97f00833ef953007578833e71c6007e308b443605a6ff8bf8'
+          '0bff7d0481c76801a171c699505233d2b89600595b9aec120000525057900ee8'
+          '5d1983c406e9de00833e71c6007c03e9d4008b4436055a008bf881ff68017c04'
+          '81ef6801a171c6f7d899505233d2b89600595b9aec120000525057900ee81f19'
+          '83c406e9a000e99d00')
+BLAKE = {
+    'V30': dict(region=0x1c656 + 0x3c00, sites=[
+        (0x140d2 + 0x3c00, '010629c3', NOP4, NOP4),     # controly += (run)
+        (0x14116 + 0x3c00, '010629c3', NOP4, NOP4),     # controly +=
+        (0x13ff1 + 0x3c00, '2bd0', None, '9090'),       # controlx -= (run)
+        (0x14013 + 0x3c00, '03d0', None, '9090'),       # controlx += (run)
+        (0x14074 + 0x3c00, '2bd0', None, '9090'),       # controlx -=
+        (0x14093 + 0x3c00, '03d0', None, '9090'),       # controlx +=
+        (0x14557 + 0x3c00, '7503', None, '9090'),       # S = sound on/off
+        (0x14799 + 0x3c00, '7421', None, 'eb21'),       # Q = turn left
+        (0x147c1 + 0x3c00, '7504', None, '9090'),       # W = turn around
+        (0x147ed + 0x3c00, '7420', None, 'eb20'),       # E = turn right
+        (0x435a4 + 0x3c00, '48004d0050004b00', None,   # default dirscan
+         '110020001f001e00'),
+        (0x435b2 + 0x3c00, '3900', None, '1200'),       # default use key
+        ],
+        orig='833ea1c4007503e97f00833ef951007578833e2bc3007e308b443205a6ff8bf8'
+             '0bff7d0481c76801a12bc399505233d2b89600595b9ad6120000525057900ee8'
+             'c81883c406e9de00833e2bc3007c03e9d4008b4432055a008bf881ff68017c04'
+             '81ef6801a12bc3f7d899505233d2b89600595b9ad6120000525057900ee88a18'
+             '83c406e9a000e99d00'),
+    'GOG': dict(region=0x1c64e + 0x3c00, sites=[
+        (0x140ca + 0x3c00, '010625c3', NOP4, NOP4),
+        (0x1410e + 0x3c00, '010625c3', NOP4, NOP4),
+        (0x13ff0 + 0x3c00, '2bd0', None, '9090'),
+        (0x14012 + 0x3c00, '03d0', None, '9090'),
+        (0x14073 + 0x3c00, '2bd0', None, '9090'),
+        (0x14092 + 0x3c00, '03d0', None, '9090'),
+        (0x1454f + 0x3c00, '7503', None, '9090'),
+        (0x14791 + 0x3c00, '7421', None, 'eb21'),
+        (0x147b9 + 0x3c00, '7504', None, '9090'),
+        (0x147e5 + 0x3c00, '7420', None, 'eb20'),
+        (0x43574 + 0x3c00, '48004d0050004b00', None,
+         '110020001f001e00'),
+        (0x43582 + 0x3c00, '3900', None, '1200'),
+        ],
+        orig='833e9dc4007503e97f00833ef551007578833e27c3007e308b443205a6ff8bf8'
+             '0bff7d0481c76801a127c399505233d2b89600595b9ad6120000525057900ee8'
+             'c21883c406e9de00833e27c3007c03e9d4008b4432055a008bf881ff68017c04'
+             '81ef6801a127c3f7d899505233d2b89600595b9ad6120000525057900ee88418'
+             '83c406e9a000e99d00'),
+    'PS': dict(region=0x1c4bc + 0x3e00, sites=[
+        (0x142cc + 0x3e00, '01066fc6', NOP4, NOP4),
+        (0x14310 + 0x3e00, '01066fc6', NOP4, NOP4),
+        (0x141eb + 0x3e00, '2bd0', None, '9090'),
+        (0x1420d + 0x3e00, '03d0', None, '9090'),
+        (0x1426e + 0x3e00, '2bd0', None, '9090'),
+        (0x1428d + 0x3e00, '03d0', None, '9090'),
+        (0x1471c + 0x3e00, '7503', None, '9090'),
+        (0x14935 + 0x3e00, '7421', None, 'eb21'),
+        (0x1495d + 0x3e00, '7504', None, '9090'),
+        (0x14989 + 0x3e00, '7420', None, 'eb20'),
+        (0x454da + 0x3e00, '48004d0050004b00', None,
+         '110020001f001e00'),
+        (0x454e8 + 0x3e00, '3900', None, '1200'),
+        ],
+        orig=PSORIG),
+}
+
+out.append('/* Blake Stone: Aliens of Gold and Planet Strike */')
+for ver, g in BLAKE.items():
+    with tempfile.TemporaryDirectory() as tmp:
+        binfile = os.path.join(tmp, 'blake.bin')
+        cmd = ['nasm', '-f', 'bin', '-o', binfile,
+               os.path.join(here, 'BLAKE.ASM')]
+        if ver in ('V30', 'PS'):
+            cmd.insert(3, '-D' + ver)
+        subprocess.check_call(cmd)
+        code = open(binfile, 'rb').read()
+    orig = bytes.fromhex(g['orig'])
+    assert len(code) == len(orig)
+    sites = [(ofs, bytes.fromhex(o), bytes.fromhex(m) if m else None,
+              bytes.fromhex(w)) for ofs, o, m, w in g['sites']]
+    sites.append((g['region'], orig, None, code))
+    low = 'blake' + ver.lower().replace('v', '')
+    arrays = []
+    for i, (ofs, o, m, w) in enumerate(sites):
+        for kind, b in (('o', o), ('m', m), ('w', w)):
+            if b is not None:
+                out.append('static const byte %s_%d%s[] = {\n      %s };'
+                           % (low, i, kind, carray(b)))
+        mouse = ('%s_%dm' % (low, i)) if m else 'NULL'
+        arrays.append('    { %dL, %d, %s_%do, %s, %s_%dw },'
+                      % (ofs, len(o), low, i, mouse, low, i))
+    out.append('static const bsite_t %s_site[] = {' % low)
+    out.extend(arrays)
+    out.append('};')
+    out.append('')
+
 open(os.path.join(here, 'HOOKS.H'), 'w').write('\n'.join(out))

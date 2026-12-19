@@ -3,9 +3,13 @@
 [Dd][Oo][Oo][Mm]2.[Ee][Xx][Ee]
 [Hh][Ee][Rr][Ee][Tt][Ii][Cc].[Ee][Xx][Ee]
 [Hh][Ee][Xx][Ee][Nn].[Ee][Xx][Ee]
+[Bb][Ss]_[Aa][Oo][Gg].[Ee][Xx][Ee]
+[Bb][Ss]_[Ff][Ii][Rr][Ee].[Ee][Xx][Ee]
 *.[Oo][Rr][Gg]
 *.[Ww][Aa][Dd]
 *.[Cc][Ff][Gg]
+*.[Bb][Ss][0-9]
+*.[Vv][Ss][Ii]
 
 # Build output
 *.[Oo]

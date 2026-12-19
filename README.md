@@ -1,9 +1,10 @@
 # WASDLOOK
 
-A small DOS patcher that gives the original Doom, Doom II, Final Doom, Heretic and Hexen modern-style controls:
+A small DOS patcher that gives the original Doom, Doom II, Final Doom, Heretic, Hexen, Blake Stone: Aliens of Gold and Blake Stone: Planet Strike modern-style controls:
 
 - **Doom, Doom II and Final Doom:** the mouse only turns left and right. Moving it up or down no longer walks you forward or backward
 - **Heretic and Hexen:** smooth mouselook. The mouse turns, and also looks up and down
+- **Blake Stone: Aliens of Gold and Planet Strike:** the mouse only turns, as in Doom
 - **WASD movement** in all of them, if you want it (`/K`)
 
 It patches the original DOS executables directly. Nothing stays resident in memory, there is no source port involved, and every change can be undone.
@@ -18,12 +19,17 @@ It patches the original DOS executables directly. Nothing stays resident in memo
 | Final Doom 1.9, re-release (also sold on GOG) | `DOOM2.EXE` | 722,629 | `ccd2769f32b38d74d361085e905d8f9c` |
 | Heretic 1.3 | `HERETIC.EXE` | 728,031 | `8f7b6ba0ca9f78f5f9004a3ec946acd1` |
 | Hexen 1.1 | `HEXEN.EXE` | 923,019 | `dfe619e8c6e3339359d62cda11e5375b` |
+| Blake Stone: Aliens of Gold 2.1 (GOG) | `BS_AOG.EXE` | 139,809 | `ca183204b1fe7c450c079335d4cc7beb` |
+| Blake Stone: Aliens of Gold 3.0 | `BS_AOG.EXE` | 139,809 | `d2ca55880151dc99862d983bff490954` |
+| Blake Stone: Planet Strike 1.01 | `BS_FIRE.EXE` | 144,390 | `ad4be485eb699f7b5185205acaa9d74e` |
 
 The patcher checks the file size and the bytes it is about to change. If they don't match, it leaves the file alone. If you have an older version, update the game first.
 
 The DOS versions of Final Doom's two games, TNT: Evilution and The Plutonia Experiment, share one executable, also named `DOOM2.EXE`. The patcher tells it apart from Doom II by itself. Run it in each game's directory. Both releases of Final Doom have the same size and are patched at the same positions.
 
 Master Levels for Doom II also works, because it runs on Doom II's own `DOOM2.EXE`. Patch that file as usual.
+
+Blake Stone: Aliens of Gold is supported in its full (registered) versions. The shareware episode is not supported.
 
 No game files are included. You need your own copy of the games.
 
@@ -75,11 +81,13 @@ Before changing anything, the patcher saves copies of the originals:
 | `DOOM2.EXE` | `DOOM2.ORG` |
 | `HERETIC.EXE` | `HERETIC.ORG` |
 | `HEXEN.EXE` | `HEXEN.ORG` |
+| `BS_AOG.EXE` | `BS_AOG.ORG` |
+| `BS_FIRE.EXE` | `BS_FIRE.ORG` |
 | `DEFAULT.CFG` | `DEFAULT.ORG` |
 | `HERETIC.CFG` | `HERCFG.ORG` |
 | `HEXEN.CFG` | `HEXCFG.ORG` |
 
-`/U` restores the original bytes in the executable, and your previous movement keys if you used `/K`. It leaves the `.ORG` files in place.
+`/U` restores the original bytes in the executable, and your previous movement keys if you used `/K`. For Blake Stone, it copies `BS_AOG.ORG` or `BS_FIRE.ORG` back (see below). It leaves the `.ORG` files in place.
 
 ## Notes
 
@@ -88,6 +96,20 @@ Before changing anything, the patcher saves copies of the originals:
 - **Cheat codes:** with WASD movement, typing a code that contains W, A, S or D also moves you slightly.
 - **"This version of DOOM has been modified":** this message is not caused by the patch. The original game shows it too, whenever extra levels are loaded with `-file`, as with Master Levels. Press Enter to continue.
 - **Read-only files:** if the patcher cannot write to the executable, run `ATTRIB -R` on it and try again.
+
+### Blake Stone
+
+These notes apply to both Aliens of Gold and Planet Strike.
+
+- **The executable gets bigger:** `BS_AOG.EXE` and `BS_FIRE.EXE` are compressed with LZEXE, as many DOS games of their time were. The patcher unpacks them into normal executables (about 340 KB instead of 140 KB) and patches that. The unpacked game runs the same.
+- **Undo** copies `BS_AOG.ORG` or `BS_FIRE.ORG` back. If the backup is missing, it removes the patch from the unpacked file instead, which also works the same.
+- **WASD (`/K`):** the game has no strafe-left and strafe-right keys of its own (you hold the strafe key and turn instead). With `/K`, the patch adds new code so that A and D strafe while the mouse turns, at the same speed as the original keyboard strafing, and faster while running. Holding the strafe key works as before.
+- **Q, W and E no longer turn you:** in the original, Q and E turn you 90 degrees left and right, and W turns you around. With `/K` these are removed, so W only walks forward.
+- **S no longer turns the sound effects on and off.** Use the sound menu (F4) instead.
+- **A and D** have no other use in normal play. A is part of a hidden cheat code (J, A, M, then Tab), which is left as it is.
+- **E opens doors and uses things** instead of Space. The game's controls menu doesn't accept Q, W or E, so `/K` sets this directly.
+- **The keys are set in the game's config file** (`CONFIG.BS6` for Aliens of Gold, `CONFIG.VSI` for Planet Strike), and in the game's defaults for when there is no `CONFIG.BS6` yet. If you changed the movement keys or the use key in the game's menu, `/K` leaves that one as it is. With your own movement keys, your left and right keys strafe instead of turning.
+- `/S` and `/I` do nothing in Blake Stone.
 
 ### Heretic and Hexen
 
@@ -105,6 +127,8 @@ Before changing anything, the patcher saves copies of the originals:
 | Doom, Doom II, Master Levels, Final Doom | Played in DOSBox |
 | Heretic | Played in DOSBox, including recording a demo and replaying it on the unpatched game |
 | Hexen, including Deathkings of the Dark Citadel | Played in DOSBox |
+| Blake Stone: Aliens of Gold 2.1 and 3.0 | Played in DOSBox |
+| Blake Stone: Planet Strike 1.01 | Played in DOSBox |
 
 Multiplayer and real DOS hardware have not been tested. On plain DOS, load a mouse driver such as CTMOUSE before starting the game.
 
@@ -144,7 +168,7 @@ mv WASDLOOK.com WASDLOOK.COM
 
 ### Changing the mouselook code
 
-`HOOKS.H` is generated from `HOOKS.ASM`, the code that gets added to Heretic and Hexen. You only need this step if you change it. It requires Python 3 and [NASM](https://www.nasm.us/):
+`HOOKS.H` is generated from `HOOKS.ASM`, the code that gets added to Heretic and Hexen, and `BLAKE.ASM`, the strafing code for both Blake Stone games. You only need this step if you change one of them. It requires Python 3 and [NASM](https://www.nasm.us/):
 
 ```
 python3 mkhooks.py
@@ -175,6 +199,29 @@ These games can already draw the view looking up or down, but only the keyboard 
 By default, eight mouse counts move the view by one unit (see `/S`), and fractions are carried over to the next tic. One unit is one pixel at full view size.
 
 The tic command has no field for this, so in single player the value travels in `consistancy`, which only network games use. See the comments in `HOOKS.ASM` for the details.
+
+### Blake Stone
+
+Blake Stone uses the Wolfenstein 3D engine. Its `PollMouseMove` function adds the mouse's vertical motion to the forward movement in two places, one for walking and one for running. Each is a four-byte `add [controly], ax`, which the patcher replaces with four NOPs.
+
+Because the executable is compressed, the patcher first unpacks it with its own LZEXE 0.91 unpacker. A file it doesn't know is never changed.
+
+| Version | Offsets in the unpacked file |
+|---|---|
+| Aliens of Gold 2.1 | `0x17CCA`, `0x17D0E` |
+| Aliens of Gold 3.0 | `0x17CD2`, `0x17D16` |
+| Planet Strike 1.01 | `0x180CC`, `0x18110` |
+
+With `/K`, the patcher also:
+
+- removes the four places in `PollKeyboardMove` where the left and right keys turn the player
+- replaces the first 137 bytes of `ControlMovement` with `BLAKE.ASM`, which reads the left and right keys itself and strafes with them, then lets the mouse turn. The original strafing and turning code is reused unchanged after it
+- removes the quick turns on Q, W and E, and the sound toggle on S, in `CheckKeys`
+- sets the default movement keys to WASD, and the use key to E
+
+The keyboard strafing is turned off during demo playback, so the game's demos play as recorded.
+
+Every state of the file (original, unpacked, mouse only, WASD) is recognized by its size and CRC-32, with the patch sites counted as original, and then by the bytes at each site.
 
 ### Keys
 

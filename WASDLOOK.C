@@ -1,6 +1,6 @@
 /*
  * WASDLOOK - better mouse control and optional WASD movement for DOS
- *            Doom, Doom II, Heretic and Hexen
+ *            Doom, Doom II, Heretic, Hexen and Blake Stone
  *
  * Patches, in the current directory:
  *   DOOM.EXE     The Ultimate Doom 1.9   (715493 bytes)
@@ -8,6 +8,8 @@
  *   DOOM2.EXE    Final Doom 1.9          (722629 bytes)
  *   HERETIC.EXE  Heretic 1.3             (728031 bytes)
  *   HEXEN.EXE    Hexen 1.1               (923019 bytes)
+ *   BS_AOG.EXE   Blake Stone: Aliens of Gold 2.1 and 3.0
+ *   BS_FIRE.EXE  Blake Stone: Planet Strike 1.01
  * and, with /K, the four movement keys in the matching .CFG file.
  *
  * What changes in the EXE:
@@ -15,6 +17,9 @@
  *                    turns.
  *   Heretic, Hexen:  the same, and vertical mouse motion looks up and
  *                    down instead. See HOOKS.ASM.
+ *   Blake Stone:     the same as Doom, and with /K strafing keys. Its EXE
+ *                    is packed with LZEXE, so it is unpacked first. See the
+ *                    Blake Stone section and BLAKE.ASM.
  *   All, with /K:    the built-in default movement keys become WASD. The
  *                    games only use these when there is no .CFG file.
  *
@@ -38,6 +43,12 @@ typedef struct {
     byte before[MAXPATCH];
     byte after[MAXPATCH];
 } patch_t;
+
+typedef struct {
+    long ofs;                   /* file offset */
+    unsigned len;
+    const byte *orig, *mouse, *wasd;    /* mouse NULL: same as orig */
+} bsite_t;
 
 #include "HOOKS.H"
 
@@ -423,10 +434,494 @@ static int docfg(const char *cfg, const char *bak, int undo)
     return 1;
 }
 
+/* ------------------------------------------------------------------ */
+/* Blake Stone                                                         */
+/* ------------------------------------------------------------------ */
+
+/* BS_AOG.EXE is packed with LZEXE 0.91. Patching it means unpacking it
+   into a normal EXE, which runs the same, and changing that. The file is
+   recognised by its size and CRC-32: the packed original as a whole, the
+   unpacked one with every patch site counted as original. The bytes at
+   the sites then tell which of these it is:
+     unpacked   not patched (after /U without the backup)
+     mouse      PollMouseMove no longer adds to controly
+     wasd       also /K: see BLAKE.ASM, and the default keys are WASD */
+
+typedef struct {
+    const char *title;
+    const char *exe, *bak, *cfg;
+    long packsize, unpsize;
+    unsigned long packcrc, unpcrc;
+    const bsite_t *site;
+    int nsites;
+} blake_t;
+
+static const blake_t blakes[] = {
+    { "Blake Stone: Aliens of Gold 3.0",
+      "BS_AOG.EXE", "BS_AOG.ORG", "CONFIG.BS6",
+      139809L, 346224L, 0x7C401197UL, 0x654632DDUL,
+      blake30_site, COUNT(blake30_site) },
+    { "Blake Stone: Aliens of Gold 2.1",
+      "BS_AOG.EXE", "BS_AOG.ORG", "CONFIG.BS6",
+      139809L, 346176L, 0x23DA7B5AUL, 0xF4E26940UL,
+      blakegog_site, COUNT(blakegog_site) },
+    { "Blake Stone: Planet Strike 1.01",
+      "BS_FIRE.EXE", "BS_FIRE.ORG", "CONFIG.VSI",
+      144390L, 355408L, 0xF8293A7FUL, 0x415BA3F2UL,
+      blakeps_site, COUNT(blakeps_site) }
+};
+
+/* The game being patched: set from blakes[] before calling doblake */
+static const char *blakeexe, *blakebak, *bscfgname;
+static const char tmpexe[] = "WASDLOOK.$$$";
+
+static unsigned long crctab[256];
+
+static void makecrctab(void)
+{
+    unsigned long c;
+    int i, k;
+
+    for (i = 0; i < 256; i++) {
+        c = i;
+        for (k = 0; k < 8; k++)
+            c = (c & 1) ? (c >> 1) ^ 0xEDB88320UL : c >> 1;
+        crctab[i] = c;
+    }
+}
+
+/* Size and CRC-32 of a file. If b is given, the bytes at its patch
+   sites are counted as their originals. Returns 0 if it cannot be read. */
+static int crcfile(const char *name, const blake_t *b, long *size,
+                   unsigned long *crc)
+{
+    long from, to;
+    int s;
+    FILE *f;
+    unsigned long c = 0xFFFFFFFFUL;
+    unsigned n, i;
+    long total = 0;
+    int ok;
+
+    if (!crctab[1]) makecrctab();
+    f = fopen(name, "rb");
+    if (!f) return 0;
+    while ((n = fread(copybuf, 1, sizeof(copybuf), f)) != 0) {
+        for (s = 0; b && s < b->nsites; s++) {
+            const bsite_t *p = &b->site[s];
+            from = p->ofs > total ? p->ofs : total;
+            to = p->ofs + p->len < total + n ? p->ofs + p->len : total + n;
+            for (; from < to; from++)
+                copybuf[(unsigned)(from - total)] =
+                    p->orig[(unsigned)(from - p->ofs)];
+        }
+        for (i = 0; i < n; i++)
+            c = crctab[(byte)c ^ copybuf[i]] ^ (c >> 8);
+        total += n;
+    }
+    ok = !ferror(f);
+    fclose(f);
+    *size = total;
+    *crc = c ^ 0xFFFFFFFFUL;
+    return ok;
+}
+
+/* --- LZEXE 0.91 unpacker ------------------------------------------- */
+
+static FILE *lzin, *lzout;
+static byte inbuf[2048], outbuf[2048];
+static unsigned inpos, inlen, outlen;
+static byte ring[8192];             /* the last 8 KB of output */
+static unsigned ringpos;
+static long outtotal;
+static int lzerr;
+static unsigned bitbuf, bitcount;
+
+static int getb(void)
+{
+    if (inpos == inlen) {
+        inlen = fread(inbuf, 1, sizeof(inbuf), lzin);
+        inpos = 0;
+        if (!inlen) { lzerr = 1; return 0; }
+    }
+    return inbuf[inpos++];
+}
+
+static unsigned getw(void)
+{
+    unsigned lo = getb();
+    return lo | ((unsigned)getb() << 8);
+}
+
+static void flushout(void)
+{
+    if (outlen && fwrite(outbuf, 1, outlen, lzout) != outlen) lzerr = 1;
+    outlen = 0;
+}
+
+static void putb(byte b)
+{
+    ring[ringpos++ & 8191] = b;
+    outbuf[outlen++] = b;
+    if (outlen == sizeof(outbuf)) flushout();
+    outtotal++;
+}
+
+static int getbit(void)
+{
+    int b = bitbuf & 1;
+    if (--bitcount == 0) { bitbuf = getw(); bitcount = 16; }
+    else bitbuf >>= 1;
+    return b;
+}
+
+/* Reads the relocation table at the current input position. With
+   write set, writes it out; returns the number of entries, or -1. */
+static long relocs(int write)
+{
+    unsigned seg = 0, ofs = 0, span;
+    long n = 0;
+    byte r[4];
+
+    for (;;) {
+        span = getb();
+        if (!span) {
+            span = getw();
+            if (!span) { seg += 0x0FFF; continue; }
+            if (span == 1) break;
+        }
+        if (lzerr || n > 16000L) return -1;
+        ofs += span;
+        seg += ofs >> 4;
+        ofs &= 15;
+        if (write) {
+            r[0] = (byte)ofs; r[1] = 0;
+            r[2] = (byte)seg; r[3] = (byte)(seg >> 8);
+            if (fwrite(r, 1, 4, lzout) != 4) return -1;
+        }
+        n++;
+    }
+    return n;
+}
+
+static void startin(long ofs)
+{
+    fseek(lzin, ofs, SEEK_SET);
+    inpos = inlen = 0;
+}
+
+/* Unpacks an LZEXE 0.91 file into a normal EXE. Returns 1 if fine. */
+static int unlzexe(const char *from, const char *to)
+{
+    unsigned h[14], info[4], nh, span, n, i;
+    long stub, nrel, total, oldload, mem, minalloc;
+    byte *hb = (byte *)h;
+
+    lzerr = 0;
+    lzin = fopen(from, "rb");
+    if (!lzin) return 0;
+    lzout = fopen(to, "wb");
+    if (!lzout) { fclose(lzin); return 0; }
+
+    if (fread(hb, 1, 28, lzin) != 28) lzerr = 1;
+    startin(28);
+    if (getb() != 'L' || getb() != 'Z' || getb() != '9' || getb() != '1')
+        lzerr = 1;
+    stub = ((long)h[4] + h[11]) * 16;
+    startin(stub);
+    for (i = 0; i < 4; i++) info[i] = getw();      /* IP CS SP SS */
+
+    /* Header: fixed part, relocations, padded to 512 bytes */
+    startin(stub + 0x158);
+    nrel = relocs(0);
+    if (nrel < 0) lzerr = 1;
+    nh = (unsigned)(((28 + 4 * nrel + 511) / 512) * 32);
+    for (i = 0; i < 28; i++) fputc(0, lzout);
+    startin(stub + 0x158);
+    if (!lzerr && relocs(1) != nrel) lzerr = 1;
+    while (!lzerr && ftell(lzout) < (long)nh * 16) fputc(0, lzout);
+
+    /* The program image */
+    startin((long)h[4] * 16);
+    outlen = ringpos = 0;
+    outtotal = 0;
+    bitbuf = getw();
+    bitcount = 16;
+    while (!lzerr) {
+        if (getbit()) { putb((byte)getb()); continue; }
+        if (!getbit()) {
+            n = getbit() << 1;
+            n = (n | getbit()) + 2;
+            span = getb() | 0xFF00;
+        } else {
+            span = getb();
+            n = getb();
+            span |= ((n & 0xF8) << 5) | 0xE000;
+            n = (n & 7) + 2;
+            if (n == 2) {
+                n = getb();
+                if (n == 0) break;
+                if (n == 1) continue;
+                n++;
+            }
+        }
+        if ((long)(unsigned)(0 - span) > outtotal) { lzerr = 1; break; }
+        while (n--) putb(ring[(ringpos + span) & 8191]);
+    }
+    flushout();
+
+    /* Fill in the header. Keep the total memory the same as before. */
+    total = (long)nh * 16 + outtotal;
+    oldload = ((long)h[2] - 1) * 512 + (h[1] ? h[1] : 512) - (long)h[4] * 16;
+    mem = (oldload + 15) / 16 + h[5];
+    minalloc = mem - (outtotal + 15) / 16;
+    if (minalloc < 0) minalloc = 0;
+    h[0] = 0x5A4D;
+    h[1] = (unsigned)(total % 512);
+    h[2] = (unsigned)((total + 511) / 512);
+    h[3] = (unsigned)nrel;
+    h[4] = nh;
+    h[5] = (unsigned)minalloc;
+    h[7] = info[3];                 /* SS */
+    h[8] = info[2];                 /* SP */
+    h[9] = 0;
+    h[10] = info[0];                /* IP */
+    h[11] = info[1];                /* CS */
+    h[12] = 28;
+    h[13] = 0;
+    if (fseek(lzout, 0L, SEEK_SET) || fwrite(hb, 1, 28, lzout) != 28)
+        lzerr = 1;
+
+    fclose(lzin);
+    if (fclose(lzout)) lzerr = 1;
+    if (lzerr) remove(to);
+    return !lzerr;
+}
+
+/* --- Patching ------------------------------------------------------ */
+
+#define BS_PACKED   0
+#define BS_UNPACKED 1
+#define BS_MOUSE    2
+#define BS_WASD     3
+
+static const byte *sitebytes(const bsite_t *p, int state)
+{
+    if (state == BS_WASD) return p->wasd;
+    if (state == BS_MOUSE && p->mouse) return p->mouse;
+    return p->orig;
+}
+
+static byte sitebuf[256];
+
+static const blake_t *blakeid(const char *name, int *state)
+{
+    long size;
+    unsigned long crc;
+    int i, s, st, ok;
+    FILE *f;
+
+    if (!crcfile(name, NULL, &size, &crc)) return NULL;
+    for (i = 0; i < COUNT(blakes); i++) {
+        const blake_t *b = &blakes[i];
+        if (strcmp(b->exe, blakeexe)) continue;
+        if (size == b->packsize && crc == b->packcrc) {
+            *state = BS_PACKED;
+            return b;
+        }
+        if (size != b->unpsize || !crcfile(name, b, &size, &crc)
+            || crc != b->unpcrc) continue;
+        f = fopen(name, "rb");
+        if (!f) return NULL;
+        for (st = BS_UNPACKED; st <= BS_WASD; st++) {
+            ok = 1;
+            for (s = 0; ok && s < b->nsites; s++) {
+                const bsite_t *p = &b->site[s];
+                if (!readat(f, p->ofs, sitebuf, p->len)
+                    || memcmp(sitebuf, sitebytes(p, st), p->len)) ok = 0;
+            }
+            if (ok) break;
+        }
+        fclose(f);
+        if (st > BS_WASD) return NULL;
+        *state = st;
+        return b;
+    }
+    return NULL;
+}
+
+static int setsites(const char *name, const blake_t *b, int state)
+{
+    FILE *f = fopen(name, "r+b");
+    int s, ok = f != NULL;
+
+    for (s = 0; ok && s < b->nsites; s++)
+        if (!writeat(f, b->site[s].ofs, sitebytes(&b->site[s], state),
+                     b->site[s].len)) ok = 0;
+    if (f && fclose(f)) ok = 0;
+    return ok;
+}
+
+/* CONFIG.BS6 and CONFIG.VSI keep the four movement keys as words at offset 696:
+   forward, right, back, left. Then come the button keys: attack, strafe,
+   run, use... The game's controls menu does not accept Q, W or E, so
+   /K sets them here. */
+
+typedef struct {
+    long ofs;
+    unsigned len;
+    const char *what;
+    byte stock[8], wasd[8];
+} bscfg_t;
+
+static const bscfg_t bscfg[] = {
+    { 696L, 8, "movement keys",
+      { 72, 0, 77, 0, 80, 0, 75, 0 }, { 17, 0, 32, 0, 31, 0, 30, 0 } },
+    { 710L, 2, "use key", { 57, 0 }, { 18, 0 } }      /* Space, E */
+};
+
+static int blakecfg(int undo)
+{
+    FILE *f;
+    byte b[8];
+    int i, ok = 1;
+
+    f = fopen(bscfgname, "r+b");
+    if (!f) {
+        if (!undo)
+            printf("%s: not found. The game will start with WASD, and E"
+                   " to use.\n", bscfgname);
+        return 1;
+    }
+    for (i = 0; i < COUNT(bscfg); i++) {
+        const bscfg_t *c = &bscfg[i];
+        const byte *from = undo ? c->wasd : c->stock;
+        const byte *to = undo ? c->stock : c->wasd;
+
+        if (!readat(f, c->ofs, b, c->len)) {
+            printf("%s: not a file I know. Not changed.\n", bscfgname);
+            ok = -1;
+            break;
+        }
+        if (!memcmp(b, to, c->len)) continue;
+        if (memcmp(b, from, c->len)) {
+            printf("%s: you changed the %s yourself. Not changed.\n",
+                   bscfgname, c->what);
+            if (!undo && i == 0)
+                printf("  Your left and right keys now strafe.\n");
+            continue;
+        }
+        if (!writeat(f, c->ofs, to, c->len)) {
+            printf("%s: cannot write.\n", bscfgname);
+            ok = -1;
+            break;
+        }
+        if (undo)
+            printf("%s: %s set back to %s.\n", bscfgname, c->what,
+                   i ? "Space" : "the arrows");
+        else
+            printf("%s: %s set to %s.\n", bscfgname, c->what,
+                   i ? "E" : "WASD");
+    }
+    if (fclose(f)) ok = -1;
+    return ok;
+}
+
+static int bsresult(const blake_t *b, int want)
+{
+    int state;
+
+    if (blakeid(blakeexe, &state) != b || state != want) {
+        printf("  WRITE ERROR! Restore it with: COPY %s %s\n",
+               blakebak, blakeexe);
+        return -1;
+    }
+    return 1;
+}
+
+/* Returns 1 if fine, 0 if not found, -1 on any problem. */
+static int doblake(int undo, int dokeys)
+{
+    const blake_t *b, *b2;
+    int state, state2, want, r;
+
+    if (!exists(blakeexe)) return 0;
+    b = blakeid(blakeexe, &state);
+    if (!b) {
+        printf("%s: not a version I know. Not changed.\n", blakeexe);
+        return -1;
+    }
+    printf("%s: %s\n", blakeexe, b->title);
+    hadwasd = (state == BS_WASD);
+
+    if (undo) {
+        if (state == BS_PACKED) {
+            printf("  Already original.\n");
+            return 1;
+        }
+        b2 = blakeid(blakebak, &state2);
+        if (b2 == b && state2 == BS_PACKED) {
+            if (!copyfile(blakebak, blakeexe)) {
+                printf("  Cannot write. Restore it with: COPY %s %s\n",
+                       blakebak, blakeexe);
+                return -1;
+            }
+            if (bsresult(b, BS_PACKED) < 0) return -1;
+            printf("  Restored to original.\n");
+            return 1;
+        }
+        if (state == BS_UNPACKED) {
+            printf("  Already original (unpacked, works the same).\n");
+            return 1;
+        }
+        if (!setsites(blakeexe, b, BS_UNPACKED)
+            || bsresult(b, BS_UNPACKED) < 0) return -1;
+        printf("  Restored. %s was not found, so the game stays unpacked."
+               "\n  It works the same.\n", blakebak);
+        return 1;
+    }
+
+    want = (dokeys || state == BS_WASD) ? BS_WASD : BS_MOUSE;
+    if (state == want) {
+        printf("  Already patched.\n");
+        return 1;
+    }
+    if (state != BS_PACKED) {
+        r = setsites(blakeexe, b, want);
+        if (!r || bsresult(b, want) < 0) return -1;
+        printf("  Patched.\n");
+        return 1;
+    }
+
+    /* Packed: back up, unpack to a temporary file, patch, check, swap */
+    if (!exists(blakebak)) {
+        if (!copyfile(blakeexe, blakebak)) {
+            printf("  Cannot write backup %s (disk full?). Not changed.\n",
+                   blakebak);
+            return -1;
+        }
+        printf("  Backup saved as %s\n", blakebak);
+    }
+    printf("  Unpacking...\n");
+    if (!unlzexe(blakeexe, tmpexe) || !setsites(tmpexe, b, want)
+        || blakeid(tmpexe, &state2) != b || state2 != want) {
+        remove(tmpexe);
+        printf("  Cannot unpack it (disk full?). Not changed.\n");
+        return -1;
+    }
+    if (remove(blakeexe) || rename(tmpexe, blakeexe)) {
+        printf("  Rename failed. Restore it with: COPY %s %s\n",
+               blakebak, blakeexe);
+        return -1;
+    }
+    printf("  Patched.\n");
+    return 1;
+}
+
 static int usage(void)
 {
     printf("Run it in your game directory (Doom, Doom II, Final Doom,\n"
-           "Heretic or Hexen):\n\n"
+           "Heretic, Hexen or Blake Stone):\n\n"
            "  WASDLOOK      mouse only turns (and looks up/down in\n"
            "                Heretic and Hexen). Keys are not changed\n"
            "  WASDLOOK /K   same, and set the movement keys to WASD\n"
@@ -461,8 +956,8 @@ int main(int argc, char **argv)
     int found = 0, bad = 0, i, r;
     const char *lastcfg = "";
 
-    printf("WASDLOOK 2.3 - mouse and WASD patcher for DOS Doom, Heretic"
-           " and Hexen\n\n");
+    printf("WASDLOOK 2.4 - mouse and WASD patcher for DOS Doom, Heretic,"
+           " Hexen and Blake Stone\n\n");
     for (i = 1; i < argc; i++) {
         const char *a = argv[i];
         if ((a[0] != '/' && a[0] != '-') || !a[1]) return usage();
@@ -492,11 +987,22 @@ int main(int argc, char **argv)
             if (docfg(g->cfg, g->cfgbak, undo) < 0) bad = 1;
         }
     }
+    for (i = 0; i < COUNT(blakes); i++) {
+        if (i && !strcmp(blakes[i].exe, blakes[i - 1].exe)) continue;
+        blakeexe = blakes[i].exe;
+        blakebak = blakes[i].bak;
+        bscfgname = blakes[i].cfg;
+        r = doblake(undo, dokeys);
+        if (r) found = 1;
+        if (r < 0) bad = 1;
+        if (r > 0 && (undo ? hadwasd : dokeys) && blakecfg(undo) < 0)
+            bad = 1;
+    }
     if (!found) {
-        printf("No DOOM.EXE, DOOM2.EXE, HERETIC.EXE or HEXEN.EXE here.\n\n");
+        printf("No supported game here.\n\n");
         return usage();
     }
-    if (!undo && !dokeys)
+    if (found && !undo && !dokeys)
         printf("\nMovement keys were not changed. Use /K to set them to"
                " WASD.\n");
     return bad ? 2 : 0;
