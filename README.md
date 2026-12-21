@@ -1,11 +1,11 @@
 # WASDLOOK
 
-A small DOS patcher that gives the original Doom, Doom II, Final Doom, Heretic, Hexen, Blake Stone: Aliens of Gold, Blake Stone: Planet Strike and Corridor 7 modern-style controls:
+A small DOS patcher that gives the original Doom, Doom II, Final Doom, Heretic, Hexen, Blake Stone: Aliens of Gold, Blake Stone: Planet Strike, Corridor 7 and Wolfenstein 3D modern-style controls:
 
 - **Doom, Doom II and Final Doom:** the mouse only turns left and right. Moving it up or down no longer walks you forward or backward
 - **Heretic and Hexen:** smooth mouselook. The mouse turns, and also looks up and down
 - **Blake Stone: Aliens of Gold and Planet Strike:** the mouse only turns, as in Doom
-- **Corridor 7:** the mouse only turns, as in Doom
+- **Corridor 7 and Wolfenstein 3D:** the mouse only turns, as in Doom
 - **WASD movement** in all of them, if you want it (`/K`)
 
 It patches the original DOS executables directly. Nothing stays resident in memory, there is no source port involved, and every change can be undone.
@@ -24,6 +24,8 @@ It patches the original DOS executables directly. Nothing stays resident in memo
 | Blake Stone: Aliens of Gold 3.0 | `BS_AOG.EXE` | 139,809 | `d2ca55880151dc99862d983bff490954` |
 | Blake Stone: Planet Strike 1.01 | `BS_FIRE.EXE` | 144,390 | `ad4be485eb699f7b5185205acaa9d74e` |
 | Corridor 7: Alien Invasion, CD version | `CORR7CD.EXE` | 250,776 | `a3490091ed18760ef9b8e34ea15ca34e` |
+| Wolfenstein 3D 1.4, id Software release (1993) | `WOLF3D.EXE` | 259,310 | `8ed31fa77d893d8553279af131fdb296` |
+| Wolfenstein 3D 1.4g, Apogee (1994) | `WOLF3D.EXE` | 110,715 | `da82afe5e7c8098b1d3d762775d7853a` |
 
 The patcher checks the file size and the bytes it is about to change. If they don't match, it leaves the file alone. If you have an older version, update the game first.
 
@@ -32,6 +34,8 @@ The DOS versions of Final Doom's two games, TNT: Evilution and The Plutonia Expe
 Master Levels for Doom II also works, because it runs on Doom II's own `DOOM2.EXE`. Patch that file as usual.
 
 Blake Stone: Aliens of Gold is supported in its full (registered) versions. The shareware episode is not supported.
+
+Wolfenstein 3D 1.4 was released several times with different executables. Two are supported, both full six-episode versions. The id Software release, dated September 1993, shows id Software's logo on both sides of the startup screen. Apogee's 1.4g, dated October 1994, shows Apogee's logo and has the cheat codes back. Both show "V1.4" on the title screen. Other releases of 1.4, and the shareware and Spear of Destiny executables, are not supported yet.
 
 No game files are included. You need your own copy of the games.
 
@@ -86,11 +90,12 @@ Before changing anything, the patcher saves copies of the originals:
 | `BS_AOG.EXE` | `BS_AOG.ORG` |
 | `BS_FIRE.EXE` | `BS_FIRE.ORG` |
 | `CORR7CD.EXE` | `CORR7CD.ORG` |
+| `WOLF3D.EXE` | `WOLF3D.ORG` |
 | `DEFAULT.CFG` | `DEFAULT.ORG` |
 | `HERETIC.CFG` | `HERCFG.ORG` |
 | `HEXEN.CFG` | `HEXCFG.ORG` |
 
-`/U` restores the original bytes in the executable, and your previous movement keys if you used `/K`. For Blake Stone and Corridor 7, it copies the `.ORG` file back (see below). It leaves the `.ORG` files in place.
+`/U` restores the original bytes in the executable, and your previous movement keys if you used `/K`. For Blake Stone, Corridor 7 and Wolfenstein 3D, it copies the `.ORG` file back (see below). It leaves the `.ORG` files in place.
 
 ## Notes
 
@@ -123,6 +128,16 @@ These notes apply to both Aliens of Gold and Planet Strike.
 - **Undo** copies `CORR7CD.ORG` back, and sets the keys back to the arrows and S. If the backup is missing, it removes the patch from the file instead, which gives the same original.
 - `/S` and `/I` do nothing in Corridor 7.
 
+### Wolfenstein 3D
+
+- **WASD (`/K`)** works as in Blake Stone: A and D strafe while the mouse turns, at the original keyboard strafing speed, and faster while running. Holding the strafe key works as before.
+- **No other keys change.** Q, W, E, A, S and D have no actions of their own in normal play. W, E, Q and S are debug keys, but only while Tab is held in the debug mode started with `-goobers`. A is part of a hidden message (B, A and T together), which is left as it is.
+- **Use key:** the game's controls menu accepts any key, so bind "open" to E there if you want it.
+- **The movement keys are set in `CONFIG.WL6`**, and in the game's defaults for when there is no `CONFIG.WL6` yet. If you changed them in the game's menu, `/K` leaves them as they are. With your own movement keys, your left and right keys strafe instead of turning.
+- **The Apogee executable gets bigger:** it is compressed with LZEXE, like Blake Stone's, so the patcher unpacks it (about 290 KB instead of 110 KB). The id Software executable is not compressed.
+- **Undo** copies `WOLF3D.ORG` back, and sets the keys back to the arrows. If the backup is missing, it removes the patch from the file instead, which also works the same.
+- `/S` and `/I` do nothing in Wolfenstein 3D.
+
 ### Heretic and Hexen
 
 - **Look range:** the limits are the game's own, the same as with the look keys. The look keys and the center-view key still work.
@@ -142,6 +157,7 @@ These notes apply to both Aliens of Gold and Planet Strike.
 | Blake Stone: Aliens of Gold 2.1 and 3.0 | Played in DOSBox |
 | Blake Stone: Planet Strike 1.01 | Played in DOSBox |
 | Corridor 7, CD version | Played in DOSBox |
+| Wolfenstein 3D 1.4, id Software and Apogee 1.4g | Checked in an emulator and DOSBox, not yet played |
 
 Multiplayer and real DOS hardware have not been tested. On plain DOS, load a mouse driver such as CTMOUSE before starting the game.
 
@@ -181,7 +197,7 @@ mv WASDLOOK.com WASDLOOK.COM
 
 ### Changing the mouselook code
 
-`HOOKS.H` is generated from `HOOKS.ASM`, the code that gets added to Heretic and Hexen, and `BLAKE.ASM`, the strafing code for both Blake Stone games, and `CORR7.ASM`, the strafing code for Corridor 7. You only need this step if you change one of them. It requires Python 3 and [NASM](https://www.nasm.us/):
+`HOOKS.H` is generated from `HOOKS.ASM`, the code that gets added to Heretic and Hexen, `BLAKE.ASM`, the strafing code for both Blake Stone games, `CORR7.ASM`, the strafing code for Corridor 7, and `WOLF3D.ASM`, the strafing code for Wolfenstein 3D. You only need this step if you change one of them. It requires Python 3 and [NASM](https://www.nasm.us/):
 
 ```
 python3 mkhooks.py
@@ -246,6 +262,18 @@ With `/K`, the patcher also:
 - removes the forward movement that `PollMouseMove` adds while the run key is held
 - replaces the first 150 bytes of the strafing code in `ControlMovement` with `CORR7.ASM`. Like `BLAKE.ASM`, it strafes with the left and right keys and then lets the mouse turn. On the levels where the game uses its own speed function, the original speed calculation is reused
 - sets the default movement keys to WASD, and moves the default for S's action to Z
+
+### Wolfenstein 3D
+
+Wolfenstein 3D's `PollMouseMove` adds the vertical mouse motion to the forward movement in one place, a four-byte `add [controly], ax`, which the patcher replaces with four NOPs. It is at offset `0xFBAB` in the id Software executable and `0xF4A4` in Apogee's, after unpacking. The files are recognized the same way as Blake Stone's.
+
+With `/K`, the patcher also:
+
+- changes the four places in `PollKeyboardMove` where the left and right keys turn the player, so they add to a word of their own instead (the keyboard state entry for scan code 127, which no key uses). The game still scales them by the frame time and the run key
+- replaces the first 115 bytes of `ControlMovement` with `WOLF3D.ASM`. It reads and clears that word, strafes with it, and then lets the mouse turn. The original speed calculation is reused
+- sets the default movement keys to WASD
+
+Demo playback never reads the keyboard, so the game's demos play as recorded.
 
 ### Keys
 

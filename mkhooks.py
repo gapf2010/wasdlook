@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Assembles HOOKS.ASM, BLAKE.ASM and CORR7.ASM and writes HOOKS.H, the patch
-tables for WASDLOOK.C.
+"""Assembles HOOKS.ASM, BLAKE.ASM, CORR7.ASM and WOLF3D.ASM and writes
+HOOKS.H, the patch tables for WASDLOOK.C.
 
 Needs NASM. You only need this if you change one of the .ASM files.
 """
@@ -83,6 +83,13 @@ for game, g in GAMES.items():
 # bytes with /K (WASD). None means the same as the original.
 
 NOP4 = '90909090'
+
+def w3key(op, var):
+    """Wolfenstein 3D PollKeyboardMove: mov dx,[var] / op dx,ax /
+    mov [var],dx. op is SUB (left key) or ADD (right key), var is the
+    address in file byte order."""
+    return '8b16' + var + {'sub': '2bd0', 'add': '03d0'}[op] + '8916' + var
+
 PSORIG = ('833edec7007503e97f00833ef953007578833e71c6007e308b443605a6ff8bf8'
           '0bff7d0481c76801a171c699505233d2b89600595b9aec120000525057900ee8'
           '5d1983c406e9de00833e71c6007c03e9d4008b4436055a008bf881ff68017c04'
@@ -163,10 +170,42 @@ BLAKE = {
              'e80b83c406e9c300a1098f99505233d2b89600595b9aae130000525057900ee8'
              'c80b83c406e9a300e9a000833e098f007c03e996008b442c055a008bf881ff68'
              '017c0481ef6801833ec080057c21a1098ff7d8995052')),
+    # Wolfenstein 3D 1.4, id Software release: not packed. With /K the
+    # left and right keys go to Keyboard[0x7F] instead of controlx.
+    'W3ID': dict(name='wolfid', asm='WOLF3D.ASM', region=0x11e24 + 0x2c00,
+        sites=[
+        (0xcfab + 0x2c00, '0106249c', NOP4, NOP4),      # controly +=
+        # controlx -= and += (run, then walk) -> Keyboard[0x7F]
+        (0xcec9 + 0x2c00, w3key('sub', '269c'), None, w3key('sub', '6194')),
+        (0xceeb + 0x2c00, w3key('add', '269c'), None, w3key('add', '6194')),
+        (0xcf4a + 0x2c00, w3key('sub', '269c'), None, w3key('sub', '6194')),
+        (0xcf69 + 0x2c00, w3key('add', '269c'), None, w3key('add', '6194')),
+        (0x393ee + 0x2c00, '48004d0050004b00', None,   # default dirscan
+         '110020001f001e00'),
+        ],
+        orig=('833e169c00746c833e269c007e2d8b7c2a83c7a60bff7d0481c76801a1269c99'
+             '505233d2b89600595b9ae5120000525057900ee8af0983c406eb6d833e269c00'
+             '7d668b7c2a83c75a81ff68017c0481ef6801a1269cf7d899505233d2b8960059'
+             '5b9ae5120000525057900ee8770983c406eb35')),
+    # Wolfenstein 3D 1.4g, Apogee: packed with LZEXE
+    'W3AP': dict(name='wolfap', asm='WOLF3D.ASM', define='APOGEE',
+        region=0x11d18 + 0x2600, sites=[
+        (0xcea4 + 0x2600, '01062c9c', NOP4, NOP4),
+        (0xcdc2 + 0x2600, w3key('sub', '2e9c'), None, w3key('sub', '5194')),
+        (0xcde4 + 0x2600, w3key('add', '2e9c'), None, w3key('add', '5194')),
+        (0xce43 + 0x2600, w3key('sub', '2e9c'), None, w3key('sub', '5194')),
+        (0xce62 + 0x2600, w3key('add', '2e9c'), None, w3key('add', '5194')),
+        (0x38e5c + 0x2600, '48004d0050004b00', None,
+         '110020001f001e00'),
+        ],
+        orig=('833e1e9c00746c833e2e9c007e2d8b7c2a83c7a60bff7d0481c76801a12e9c99'
+             '505233d2b89600595b9ae5120000525057900ee8af0983c406eb6d833e2e9c00'
+             '7d668b7c2a83c75a81ff68017c0481ef6801a12e9cf7d899505233d2b8960059'
+             '5b9ae5120000525057900ee8770983c406eb35')),
 }
 
 def blakecode(ver, g):
-    """Assembles BLAKE.ASM or CORR7.ASM for one game: the replaced
+    """Assembles BLAKE.ASM, CORR7.ASM or WOLF3D.ASM for one game: the replaced
     ControlMovement area."""
     with tempfile.TemporaryDirectory() as tmp:
         binfile = os.path.join(tmp, 'blake.bin')
@@ -174,6 +213,8 @@ def blakecode(ver, g):
                os.path.join(here, g.get('asm', 'BLAKE.ASM'))]
         if ver in ('V30', 'PS'):
             cmd.insert(3, '-D' + ver)
+        if 'define' in g:
+            cmd.insert(3, '-D' + g['define'])
         subprocess.check_call(cmd)
         code = open(binfile, 'rb').read()
     orig = bytes.fromhex(g['orig'])
@@ -182,7 +223,7 @@ def blakecode(ver, g):
 
 
 out.append('/* Wolfenstein 3D engine games: Blake Stone: Aliens of Gold,')
-out.append('   Blake Stone: Planet Strike and Corridor 7 */')
+out.append('   Blake Stone: Planet Strike, Corridor 7 and Wolfenstein 3D */')
 for ver, g in BLAKE.items():
     sites = [(ofs, bytes.fromhex(o), bytes.fromhex(m) if m else None,
               bytes.fromhex(w)) for ofs, o, m, w in g['sites']]

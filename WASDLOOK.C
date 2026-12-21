@@ -1,6 +1,7 @@
 /*
  * WASDLOOK - better mouse control and optional WASD movement for DOS
- *            Doom, Doom II, Heretic, Hexen and Blake Stone
+ *            Doom, Doom II, Heretic, Hexen, Blake Stone, Corridor 7
+ *            and Wolfenstein 3D
  *
  * Patches, in the current directory:
  *   DOOM.EXE     The Ultimate Doom 1.9   (715493 bytes)
@@ -11,6 +12,7 @@
  *   BS_AOG.EXE   Blake Stone: Aliens of Gold 2.1 and 3.0
  *   BS_FIRE.EXE  Blake Stone: Planet Strike 1.01
  *   CORR7CD.EXE  Corridor 7: Alien Invasion, CD version
+ *   WOLF3D.EXE   Wolfenstein 3D 1.4: id Software release, Apogee 1.4g
  * and, with /K, the four movement keys in the matching .CFG file.
  *
  * What changes in the EXE:
@@ -22,6 +24,8 @@
  *                    is packed with LZEXE, so it is unpacked first. See the
  *                    Blake Stone section and BLAKE.ASM.
  *   Corridor 7:      the same as Blake Stone, not packed. See CORR7.ASM.
+ *   Wolfenstein 3D:  the same as Blake Stone; the Apogee EXE is packed,
+ *                    the id Software one is not. See WOLF3D.ASM.
  *   All, with /K:    the built-in default movement keys become WASD. The
  *                    games only use these when there is no .CFG file.
  *
@@ -81,7 +85,8 @@ static const int keywasd[NKEYS]  = { 17, 31, 30, 32 };  /* W  S    A D */
    right, back, left. Then come the button keys: attack, strafe, run,
    use... The game's controls menu does not accept Q, W or E, so /K sets
    the use key here. Corridor 7's CONFIG.DAT has the same layout at offset
-   212; its 14th button is on S, which /K moves to Z. */
+   212; its 14th button is on S, which /K moves to Z. Wolfenstein 3D's
+   CONFIG.WL6 has the movement keys at offset 478. */
 
 typedef struct {
     long ofs;
@@ -94,6 +99,11 @@ static const bscfg_t bscfg[] = {
     { 696L, 8, "movement keys", "the arrows", "WASD",
       { 72, 0, 77, 0, 80, 0, 75, 0 }, { 17, 0, 32, 0, 31, 0, 30, 0 } },
     { 710L, 2, "use key", "Space", "E", { 57, 0 }, { 18, 0 } }
+};
+
+static const bscfg_t w3cfg[] = {
+    { 478L, 8, "movement keys", "the arrows", "WASD",
+      { 72, 0, 77, 0, 80, 0, 75, 0 }, { 17, 0, 32, 0, 31, 0, 30, 0 } }
 };
 
 static const bscfg_t c7cfg[] = {
@@ -506,7 +516,17 @@ static const blake_t blakes[] = {
       "CORR7CD.EXE", "CORR7CD.ORG", "CONFIG.DAT",
       c7cfg, COUNT(c7cfg),
       0L, 250776L, 0UL, 0x5B316170UL,
-      corr7_site, COUNT(corr7_site) }
+      corr7_site, COUNT(corr7_site) },
+    { "Wolfenstein 3D 1.4 (id Software release)",
+      "WOLF3D.EXE", "WOLF3D.ORG", "CONFIG.WL6",
+      w3cfg, COUNT(w3cfg),
+      0L, 259310L, 0UL, 0xDED9FF6FUL,
+      wolfid_site, COUNT(wolfid_site) },
+    { "Wolfenstein 3D 1.4g (Apogee)",
+      "WOLF3D.EXE", "WOLF3D.ORG", "CONFIG.WL6",
+      w3cfg, COUNT(w3cfg),
+      110715L, 297968L, 0xFBE11EB3UL, 0xE527C0EAUL,
+      wolfap_site, COUNT(wolfap_site) }
 };
 
 /* The game being patched: set from blakes[] before calling doblake */
@@ -958,7 +978,7 @@ static int doblake(int undo, int dokeys)
 static int usage(void)
 {
     printf("Run it in your game directory (Doom, Doom II, Final Doom,\n"
-           "Heretic, Hexen, Blake Stone or Corridor 7):\n\n"
+           "Heretic, Hexen, Blake Stone, Corridor 7 or Wolfenstein 3D):\n\n"
            "  WASDLOOK      mouse only turns (and looks up/down in\n"
            "                Heretic and Hexen). Keys are not changed\n"
            "  WASDLOOK /K   same, and set the movement keys to WASD\n"
@@ -994,7 +1014,7 @@ int main(int argc, char **argv)
     const char *lastcfg = "";
 
     printf("WASDLOOK 2.4 - mouse and WASD patcher for DOS Doom, Heretic,"
-           " Hexen,\nBlake Stone and Corridor 7\n\n");
+           " Hexen,\nBlake Stone, Corridor 7 and Wolfenstein 3D\n\n");
     for (i = 1; i < argc; i++) {
         const char *a = argv[i];
         if ((a[0] != '/' && a[0] != '-') || !a[1]) return usage();

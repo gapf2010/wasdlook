@@ -1,0 +1,122 @@
+; WOLF3D.ASM - WASD strafing for Wolfenstein 3D 1.4: the id Software
+;              release (not packed) and Apogee's 1.4g (packed, -DAPOGEE)
+;
+; Assembled by mkhooks.py (NASM) into HOOKS.H. With /K it replaces the
+; strafing code at the start of ControlMovement, from
+; "if (buttonstate[bt_strafe])" up to the turning code: 115 bytes.
+;
+; Wolfenstein 3D has no strafe-left and strafe-right keys: PollKeyboardMove
+; adds the left and right keys to controlx, which turns. With /K those
+; four additions (walk and run, left and right) go to a word of their own
+; instead, Keyboard[0x7F]. No key has that scan code. PollKeyboardMove
+; scales them by tics and the run key, as it did for turning, and demo
+; playback never calls it, so demos play as recorded. This code reads the
+; word, clears it for the next tic, and:
+;
+;   strafe key held:       strafe by controlx + keys, no turning (as before)
+;   otherwise:             strafe by the keys, then turn by controlx (mouse)
+;
+; The keys are capped at 700, run speed at the 10 tics the game allows,
+; in case the word built up while the player could not move.
+;
+; Two far calls inside this area have relocation records. The first one's
+; bytes are kept where they are and jumped around. The second is part of
+; the original "MOVESCALE times speed, Thrust" sequence, which is kept as
+; it is and used by this code; only its final jump becomes a RET.
+
+        bits 16
+
+%ifdef APOGEE
+  %define START     0x11d18
+  %define TURNING   0x11d8b
+  %define FORWARD   0x11dc0
+  %define THRUST    0x126fd
+  %define SEGBASE   0x11cb0             ; start of this code segment
+  %define CONTROLX  0x9c2e
+  %define BT_STRAFE 0x9c1e
+  %define KEYBOARD  0x9353              ; word per scancode
+%else
+  %define START     0x11e24
+  %define TURNING   0x11e97
+  %define FORWARD   0x11ecc
+  %define THRUST    0x12809
+  %define SEGBASE   0x11db0
+  %define CONTROLX  0x9c26
+  %define BT_STRAFE 0x9c16
+  %define KEYBOARD  0x9363
+%endif
+%define STRAFEX   KEYBOARD + 2 * 0x7f
+%define ANGLE     0x2a                  ; objtype.angle
+%define LXMUL     0x12e5                ; offset of the long multiply
+%define MAXK      700
+%define SIZE      0x73
+
+        org START
+
+; SI = player object, DI is free. The code ends by jumping to TURNING or
+; FORWARD through RET, with the address (an offset in this code segment)
+; pushed in CX.
+        xor     ax, ax                  ; AX = keys, positive to the right
+        xchg    ax, [STRAFEX]           ; and clear them
+        cmp     ax, MAXK
+        jle     .notbig
+        mov     ax, MAXK
+.notbig:
+        cmp     ax, -MAXK
+        jge     .notsmall
+        mov     ax, -MAXK
+.notsmall:
+        mov     cx, TURNING - SEGBASE
+        cmp     word [BT_STRAFE], 0
+        je      part2
+        add     ax, [CONTROLX]          ; strafe key: strafe, no turning
+        mov     cx, FORWARD - SEGBASE
+        jmp     short part2
+
+        times 0x29 - ($ - $$) nop       ; lcall 0000:LXMUL, relocated
+        db      0x9a
+        dw      LXMUL, 0
+
+; Strafe by AX, as the original strafe code does
+part2:
+        push    cx
+        test    ax, ax
+        jz      done
+        mov     di, [si + ANGLE]
+        jl      .left
+        add     di, 270                 ; angle - 90
+        jmp     short .wrap
+.left:
+        neg     ax
+        add     di, 90
+.wrap:
+        cmp     di, 360
+        jl      .ok
+        sub     di, 360
+.ok:
+        cwd
+        push    ax                      ; CX:BX = amount after the POPs
+        push    dx
+
+        times 0x5a - ($ - $$) nop
+; MOVESCALE times CX:BX, then Thrust(angle, speed): original bytes
+        db      0x33, 0xd2              ; xor dx, dx
+        mov     ax, 150
+        pop     cx
+        pop     bx
+        db      0x9a                    ; lcall 0000:LXMUL, relocated
+        dw      LXMUL, 0
+        push    dx
+        push    ax
+        push    di
+        nop
+        push    cs
+        call    THRUST
+        add     sp, 6
+done:
+        ret
+
+        times SIZE - ($ - $$) nop
+%if $ - $$ != SIZE
+  %error "does not fit"
+%endif
