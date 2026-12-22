@@ -12,7 +12,7 @@
  *   BS_AOG.EXE   Blake Stone: Aliens of Gold 2.1 and 3.0
  *   BS_FIRE.EXE  Blake Stone: Planet Strike 1.01
  *   CORR7CD.EXE  Corridor 7: Alien Invasion, CD version
- *   WOLF3D.EXE   Wolfenstein 3D 1.4: id Software release, Apogee 1.4g
+ *   WOLF3D.EXE   Wolfenstein 3D 1.4: id Software release, Apogee 1.4g, GOG
  * and, with /K, the four movement keys in the matching .CFG file.
  *
  * What changes in the EXE:
@@ -24,8 +24,8 @@
  *                    is packed with LZEXE, so it is unpacked first. See the
  *                    Blake Stone section and BLAKE.ASM.
  *   Corridor 7:      the same as Blake Stone, not packed. See CORR7.ASM.
- *   Wolfenstein 3D:  the same as Blake Stone; the Apogee EXE is packed,
- *                    the id Software one is not. See WOLF3D.ASM.
+ *   Wolfenstein 3D:  the same as Blake Stone; the Apogee and GOG EXEs are
+ *                    packed, the id Software one is not. See WOLF3D.ASM.
  *   All, with /K:    the built-in default movement keys become WASD. The
  *                    games only use these when there is no .CFG file.
  *
@@ -526,7 +526,12 @@ static const blake_t blakes[] = {
       "WOLF3D.EXE", "WOLF3D.ORG", "CONFIG.WL6",
       w3cfg, COUNT(w3cfg),
       110715L, 297968L, 0xFBE11EB3UL, 0xE527C0EAUL,
-      wolfap_site, COUNT(wolfap_site) }
+      wolfap_site, COUNT(wolfap_site) },
+    { "Wolfenstein 3D 1.4 (GOG release)",
+      "WOLF3D.EXE", "WOLF3D.ORG", "CONFIG.WL6",
+      w3cfg, COUNT(w3cfg),
+      108779L, 263230L, 0x6D818DBEUL, 0xD2BB5619UL,
+      wolfgog_site, COUNT(wolfgog_site) }
 };
 
 /* The game being patched: set from blakes[] before calling doblake */

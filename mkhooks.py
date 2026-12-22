@@ -202,6 +202,21 @@ BLAKE = {
              '505233d2b89600595b9ae5120000525057900ee8af0983c406eb6d833e2e9c00'
              '7d668b7c2a83c75a81ff68017c0481ef6801a12e9cf7d899505233d2b8960059'
              '5b9ae5120000525057900ee8770983c406eb35')),
+    # Wolfenstein 3D 1.4, GOG release: packed with LZEXE, built for the 386
+    'W3GOG': dict(name='wolfgog', asm='WOLF3D.ASM', define='GOG',
+        region=0x11e90 + 0x2400, sites=[
+        (0xd2af + 0x2400, '0106faa4', NOP4, NOP4),
+        (0xd1cd + 0x2400, w3key('sub', 'fca4'), None, w3key('sub', '499d')),
+        (0xd1ef + 0x2400, w3key('add', 'fca4'), None, w3key('add', '499d')),
+        (0xd24e + 0x2400, w3key('sub', 'fca4'), None, w3key('sub', '499d')),
+        (0xd26d + 0x2400, w3key('add', 'fca4'), None, w3key('add', '499d')),
+        (0x3ab40 + 0x2400, '48004d0050004b00', None,
+         '110020001f001e00'),
+        ],
+        orig=('833eeca4007463833efca4007e288b542a83c2a60bd27d0481c26801660fbf06'
+             'fca46669c096000000665052900ee82a0983c406eb69833efca4007d628b542a'
+             '83c25a81fa68017c0481ea6801a1fca4f7d8660fbfc06669c096000000665052'
+             '900ee8f60883c406eb35')),
 }
 
 def blakecode(ver, g):

@@ -1,5 +1,6 @@
 ; WOLF3D.ASM - WASD strafing for Wolfenstein 3D 1.4: the id Software
-;              release (not packed) and Apogee's 1.4g (packed, -DAPOGEE)
+;              release (not packed), Apogee's 1.4g (packed, -DAPOGEE) and
+;              the GOG release (packed, built for the 386, -DGOG)
 ;
 ; Assembled by mkhooks.py (NASM) into HOOKS.H. With /K it replaces the
 ; strafing code at the start of ControlMovement, from
@@ -19,14 +20,28 @@
 ; The keys are capped at 700, run speed at the 10 tics the game allows,
 ; in case the word built up while the player could not move.
 ;
-; Two far calls inside this area have relocation records. The first one's
-; bytes are kept where they are and jumped around. The second is part of
-; the original "MOVESCALE times speed, Thrust" sequence, which is kept as
-; it is and used by this code; only its final jump becomes a RET.
+; In the GOG release the strafing code is 106 bytes and uses 386
+; instructions, with no far calls, so it is simply replaced. That build
+; doesn't save DI, so the code there uses DX for the angle.
+;
+; In the other two builds, two far calls inside this area have
+; relocation records. The first one's bytes are kept where they are and
+; jumped around. The second is part of the original "MOVESCALE times
+; speed, Thrust" sequence, which is kept as it is and used by this code;
+; only its final jump becomes a RET.
 
         bits 16
 
-%ifdef APOGEE
+%ifdef GOG
+  %define START     0x11e90
+  %define TURNING   0x11efa
+  %define FORWARD   0x11f2f
+  %define THRUST    0x127eb
+  %define SEGBASE   0x11e30
+  %define CONTROLX  0xa4fc
+  %define BT_STRAFE 0xa4ec
+  %define KEYBOARD  0x9c4b
+%elifdef APOGEE
   %define START     0x11d18
   %define TURNING   0x11d8b
   %define FORWARD   0x11dc0
@@ -49,9 +64,61 @@
 %define ANGLE     0x2a                  ; objtype.angle
 %define LXMUL     0x12e5                ; offset of the long multiply
 %define MAXK      700
-%define SIZE      0x73
+%ifdef GOG
+  %define SIZE    0x6a
+%else
+  %define SIZE    0x73
+%endif
 
         org START
+
+%ifdef GOG
+        cpu     386
+; SI = player object. The same as below, but DI must be kept.
+        xor     ax, ax
+        xchg    ax, [STRAFEX]
+        cmp     ax, MAXK
+        jle     .notbig
+        mov     ax, MAXK
+.notbig:
+        cmp     ax, -MAXK
+        jge     .notsmall
+        mov     ax, -MAXK
+.notsmall:
+        cmp     word [BT_STRAFE], 0
+        je      .turn
+        add     ax, [CONTROLX]          ; strafe key: strafe, no turning
+        push    word FORWARD - SEGBASE
+        jmp     short .go
+.turn:
+        push    word TURNING - SEGBASE
+.go:
+        test    ax, ax
+        jz      .done
+        mov     dx, [si + ANGLE]
+        jl      .left
+        add     dx, 270                 ; angle - 90
+        jmp     short .wrap
+.left:
+        neg     ax
+        add     dx, 90
+.wrap:
+        cmp     dx, 360
+        jl      .ok
+        sub     dx, 360
+.ok:
+        movsx   eax, ax                 ; Thrust(angle, amount * MOVESCALE)
+        imul    eax, eax, 150
+        push    eax
+        push    dx
+        nop
+        push    cs
+        call    THRUST
+        add     sp, 6
+.done:
+        ret
+
+%else
 
 ; SI = player object, DI is free. The code ends by jumping to TURNING or
 ; FORWARD through RET, with the address (an offset in this code segment)
@@ -115,6 +182,7 @@ part2:
         add     sp, 6
 done:
         ret
+%endif
 
         times SIZE - ($ - $$) nop
 %if $ - $$ != SIZE
