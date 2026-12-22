@@ -174,7 +174,7 @@ These notes apply to both games. Spear of Destiny uses `CONFIG.SOD` and `SPEAR.O
 | Blake Stone: Planet Strike 1.01 | Played in DOSBox |
 | Corridor 7, CD version | Played in DOSBox |
 | Wolfenstein 3D 1.4: id Software, Apogee 1.4g and GOG | Played in DOSBox |
-| Spear of Destiny: original DOS and GOG releases | Checked in an emulator and DOSBox, not yet played |
+| Spear of Destiny: original DOS and GOG releases | Played in DOSBox |
 
 Multiplayer and real DOS hardware have not been tested. On plain DOS, load a mouse driver such as CTMOUSE before starting the game.
 
