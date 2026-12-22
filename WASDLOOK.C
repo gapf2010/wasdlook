@@ -1,7 +1,7 @@
 /*
  * WASDLOOK - better mouse control and optional WASD movement for DOS
- *            Doom, Doom II, Heretic, Hexen, Rise of the Triad, Blake
- *            Stone, Corridor 7, Wolfenstein 3D and Spear of Destiny
+ *            Doom, Doom II, Heretic, Hexen, Strife, Rise of the Triad,
+ *            Blake Stone, Corridor 7, Wolfenstein 3D and Spear of Destiny
  *
  * Patches, in the current directory:
  *   DOOM.EXE     The Ultimate Doom 1.9   (715493 bytes)
@@ -10,6 +10,7 @@
  *   HERETIC.EXE  Heretic 1.3             (728031 bytes)
  *   HEXEN.EXE    Hexen 1.1               (923019 bytes)
  *   ROTT.EXE     Rise of the Triad 1.3: original DOS release, GOG
+ *   STRIFE1.EXE  Strife 1.2 and 1.31
  *   BS_AOG.EXE   Blake Stone: Aliens of Gold 2.1 and 3.0
  *   BS_FIRE.EXE  Blake Stone: Planet Strike 1.01
  *   CORR7CD.EXE  Corridor 7: Alien Invasion, CD version
@@ -24,6 +25,8 @@
  *                    down instead. See HOOKS.ASM.
  *   Rise of the Triad: the same as Heretic. See ROTT.ASM. /K also moves
  *                    Aim from A to X, and Use to E.
+ *   Strife:          the same as Heretic. See STRIFE.ASM. /K also moves
+ *                    Jump to Space, Use to E and Mission to M.
  *   Blake Stone:     the same as Doom, and with /K strafing keys. Its EXE
  *                    is packed with LZEXE, so it is unpacked first. See the
  *                    Blake Stone section and BLAKE.ASM.
@@ -43,7 +46,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define MAXKEYS 6
+#define MAXKEYS 8
 #define MAXPATCH 12
 
 typedef unsigned char byte;
@@ -94,6 +97,16 @@ static const keyset_t doomkeys = {
     { 72, 80, 51, 52 },                 /* Up Down , . */
     { 17, 31, 30, 32 },                 /* W  S    A D */
     "%s\t\t%d\n", NULL
+};
+
+/* Strife's Jump key is on A and its Mission key on W. Jump moves to
+   Space, which Use leaves for E, and Mission to M. */
+static const keyset_t strifekeys = {
+    7, { "key_up", "key_down", "key_strafeleft", "key_straferight",
+         "key_jump", "key_mission", "key_use" },
+    { 72, 80, 51, 52, 30, 17, 57 },     /* Up Down , . A W Space */
+    { 17, 31, 30, 32, 57, 50, 18 },     /* W  S    A D Space M E */
+    "%s\t\t%d\n", "Jump is now on Space, Use on E and Mission on M."
 };
 
 /* Rise of the Triad's Aim key is on A, so it moves to X. Use moves from
@@ -207,7 +220,21 @@ static const game_t games[] = {
       { 0x109f84L + 80, 0x109f84L + 88, 0x109f84L + 64, 0x109f84L + 68,
         0x109f84L + 76, 0x109f84L + 12 },
       rottgog_code, sizeof(rottgog_code), ROTTGOG_CAVE,
-      ROTTGOG_SMOOTH, ROTTGOG_STEP, 2 }
+      ROTTGOG_SMOOTH, ROTTGOG_STEP, 2 },
+    { "Strife 1.2",
+      "STRIFE1.EXE", "STRIFE1.ORG", "STRIFE.CFG", "STRIFCFG.ORG",
+      752691L, strife12_patch, COUNT(strife12_patch), &strifekeys,
+      { 0xa3584L, 0xa3598L, 0xa35acL, 0xa35c0L, 0xa35e8L, 0xa3610L,
+        0xa3700L },
+      strife12_code, sizeof(strife12_code), STRIFE12_CAVE,
+      STRIFE12_SMOOTH, STRIFE12_STEP, 5 },
+    { "Strife 1.31",
+      "STRIFE1.EXE", "STRIFE1.ORG", "STRIFE.CFG", "STRIFCFG.ORG",
+      753215L, strife131_patch, COUNT(strife131_patch), &strifekeys,
+      { 0xa3790L, 0xa37a4L, 0xa37b8L, 0xa37ccL, 0xa37f4L, 0xa381cL,
+        0xa390cL },
+      strife131_code, sizeof(strife131_code), STRIFE131_CAVE,
+      STRIFE131_SMOOTH, STRIFE131_STEP, 5 }
 };
 
 static byte copybuf[4096];
@@ -1110,14 +1137,14 @@ static int doblake(int undo, int dokeys)
 static int usage(void)
 {
     printf("Run it in your game directory (Doom, Doom II, Final Doom,\n"
-           "Heretic, Hexen, Rise of the Triad, Blake Stone, Corridor 7,\n"
-           "Wolfenstein 3D or Spear of Destiny):\n\n"
+           "Heretic, Hexen, Strife, Rise of the Triad, Blake Stone,\n"
+           "Corridor 7, Wolfenstein 3D or Spear of Destiny):\n\n"
            "  WASDLOOK      mouse only turns (and looks up/down in Heretic,\n"
-           "                Hexen and Rise of the Triad). Keys are not\n"
-           "                changed\n"
+           "                Hexen, Strife and Rise of the Triad). Keys are\n"
+           "                not changed\n"
            "  WASDLOOK /K   same, and set the movement keys to WASD\n"
            "  WASDLOOK /U   undo everything\n\n"
-           "Heretic, Hexen and Rise of the Triad only:\n\n"
+           "Heretic, Hexen, Strife and Rise of the Triad only:\n\n"
            "  /S:n          up/down look speed, 1 to %d. Lower is faster,\n"
            "                the default is %d\n"
            "  /I            invert up/down look\n\n"
@@ -1148,7 +1175,7 @@ int main(int argc, char **argv)
     const char *lastcfg = "";
 
     printf("WASDLOOK 2.5 - mouse and WASD patcher for DOS Doom, Heretic,"
-           " Hexen,\nRise of the Triad, Blake Stone, Corridor 7,"
+           " Hexen, Strife,\nRise of the Triad, Blake Stone, Corridor 7,"
            " Wolfenstein 3D and Spear of Destiny\n\n");
     for (i = 1; i < argc; i++) {
         const char *a = argv[i];

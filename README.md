@@ -1,9 +1,9 @@
 # WASDLOOK
 
-A small DOS patcher that gives the original Doom, Doom II, Final Doom, Heretic, Hexen, Rise of the Triad, Blake Stone: Aliens of Gold, Blake Stone: Planet Strike, Corridor 7, Wolfenstein 3D and Spear of Destiny modern-style controls:
+A small DOS patcher that gives the original Doom, Doom II, Final Doom, Heretic, Hexen, Strife, Rise of the Triad, Blake Stone: Aliens of Gold, Blake Stone: Planet Strike, Corridor 7, Wolfenstein 3D and Spear of Destiny modern-style controls:
 
 - **Doom, Doom II and Final Doom:** the mouse only turns left and right. Moving it up or down no longer walks you forward or backward
-- **Heretic, Hexen and Rise of the Triad:** smooth mouselook. The mouse turns, and also looks up and down
+- **Heretic, Hexen, Strife and Rise of the Triad:** smooth mouselook. The mouse turns, and also looks up and down
 - **Blake Stone: Aliens of Gold and Planet Strike:** the mouse only turns, as in Doom
 - **Corridor 7, Wolfenstein 3D and Spear of Destiny:** the mouse only turns, as in Doom
 - **WASD movement** in all of them, if you want it (`/K`)
@@ -20,6 +20,8 @@ It patches the original DOS executables directly. Nothing stays resident in memo
 | Final Doom 1.9, re-release (also sold on GOG) | `DOOM2.EXE` | 722,629 | `ccd2769f32b38d74d361085e905d8f9c` |
 | Heretic 1.3 | `HERETIC.EXE` | 728,031 | `8f7b6ba0ca9f78f5f9004a3ec946acd1` |
 | Hexen 1.1 | `HEXEN.EXE` | 923,019 | `dfe619e8c6e3339359d62cda11e5375b` |
+| Strife 1.2 | `STRIFE1.EXE` | 752,691 | `f32f0eeb8ec3ed8e3adb21f5d85d290f` |
+| Strife 1.31 (also sold on GOG) | `STRIFE1.EXE` | 753,215 | `5b107e059e128cad6a6f4d7a3cb5e669` |
 | Rise of the Triad 1.3, original DOS release | `ROTT.EXE` | 1,151,345 | `fdcff6e5be9f3acdbc00859d6fef1298` |
 | Rise of the Triad 1.3, GOG release | `ROTT.EXE` | 1,150,433 | `3717d5c565e2de3c87eb5e8c702f486e` |
 | Blake Stone: Aliens of Gold 2.1 (GOG) | `BS_AOG.EXE` | 139,809 | `ca183204b1fe7c450c079335d4cc7beb` |
@@ -52,8 +54,8 @@ No game files are included. You need your own copy of the games.
 |---|---|
 | `WASDLOOK` | Set the new mouse behavior. Your keys are not changed |
 | `WASDLOOK /K` | Same, and also set the movement keys to WASD |
-| `WASDLOOK /S:n` | Set the up/down look speed, from 1 to 50 (Heretic, Hexen and Rise of the Triad) |
-| `WASDLOOK /I` | Invert up/down look (Heretic, Hexen and Rise of the Triad) |
+| `WASDLOOK /S:n` | Set the up/down look speed, from 1 to 50 (Heretic, Hexen, Strife and Rise of the Triad) |
+| `WASDLOOK /I` | Invert up/down look (Heretic, Hexen, Strife and Rise of the Triad) |
 | `WASDLOOK /U` | Undo everything |
 
 Options can be combined, for example `WASDLOOK /K /S:6`. You can run the patcher again at any time to change them, without undoing first. If you leave out `/S` or `/I`, they go back to their defaults, so include them every time if you use them. Leaving out `/K` never changes your keys, even if you set them to WASD before. Use `/U` for that.
@@ -84,6 +86,7 @@ Before changing anything, the patcher saves copies of the originals:
 | `DOOM2.EXE` | `DOOM2.ORG` |
 | `HERETIC.EXE` | `HERETIC.ORG` |
 | `HEXEN.EXE` | `HEXEN.ORG` |
+| `STRIFE1.EXE` | `STRIFE1.ORG` |
 | `ROTT.EXE` | `ROTT.ORG` |
 | `BS_AOG.EXE` | `BS_AOG.ORG` |
 | `BS_FIRE.EXE` | `BS_FIRE.ORG` |
@@ -93,6 +96,7 @@ Before changing anything, the patcher saves copies of the originals:
 | `DEFAULT.CFG` | `DEFAULT.ORG` |
 | `HERETIC.CFG` | `HERCFG.ORG` |
 | `HEXEN.CFG` | `HEXCFG.ORG` |
+| `STRIFE.CFG` | `STRIFCFG.ORG` |
 | `CONFIG.ROT` | `ROTTCFG.ORG` |
 
 `/U` restores the original bytes in the executable, and your previous movement keys if you used `/K`. For Blake Stone, Corridor 7, Wolfenstein 3D and Spear of Destiny, it copies the `.ORG` file back (see below). In these games, `/K` also keeps the keys you had in a small `.KEY` file named after the game (`SPEAR.KEY`, for example), and `/U` puts them back and deletes it. It leaves the `.ORG` files in place.
@@ -165,6 +169,15 @@ These notes apply to both games. Spear of Destiny uses `CONFIG.SOD` and `SPEAR.E
 - **Jumping in Hexen:** the default jump key is `/`, which is awkward if you use WASD. You can change `key_jump` in `HEXEN.CFG`, or jump with a mouse button by setting `mouseb_jump` (0 = left, 1 = right, 2 = middle).
 - **Multiplayer and demo recording:** mouselook works in steps of 5 units instead of smoothly, because it has to go through the game's original look command. This is meant to keep demos and network games compatible with unpatched copies. The view also centers on landing, as in the original.
 
+### Strife
+
+- **Mouselook** works as in Heretic, within the game's own limits, and at the same speed for the same `/S`. The look keys and the center-view key still work. Moving the mouse stops a centering that is under way.
+- **Running** no longer centers the view. In the original, holding the run key centers it on every tic, which would undo the mouse all the time. This is removed in all games, network games included, because it only changes what your own keys send.
+- **Landing** centers the view in the original. The patch turns this off in single-player games.
+- **WASD (`/K`)** sets `key_up`, `key_down`, `key_strafeleft` and `key_straferight` in `STRIFE.CFG`. Strife has its own keys on A and W, so these move too: Jump from A to Space, Use from Space to E, and Mission (the objectives screen) from W to M.
+- **Multiplayer and demo recording:** mouselook works through the game's own look-up and look-down buttons, in steps of 6 units, at most one per tic. This is meant to keep demos and network games compatible with unpatched copies. Landing centers the view as in the original. During demo playback the mouse does nothing.
+- **Versions:** both 1.2 and 1.31 are supported. GOG sells 1.31, the last update.
+
 ### Rise of the Triad
 
 - **Mouselook** moves the view within the game's own limits, 30 degrees up and down. The mouse no longer walks you, and moving it up or down no longer makes you run.
@@ -183,6 +196,7 @@ These notes apply to both games. Spear of Destiny uses `CONFIG.SOD` and `SPEAR.E
 | Doom, Doom II, Master Levels, Final Doom | Played in DOSBox |
 | Heretic | Played in DOSBox, including recording a demo and replaying it on the unpatched game |
 | Hexen, including Deathkings of the Dark Citadel | Played in DOSBox |
+| Strife 1.2 and 1.31 | Checked in an emulator and DOSBox, not yet played |
 | Rise of the Triad 1.3: original DOS and GOG releases | Played in DOSBox |
 | Blake Stone: Aliens of Gold 2.1 and 3.0 | Played in DOSBox |
 | Blake Stone: Planet Strike 1.01 | Played in DOSBox |
@@ -228,7 +242,7 @@ mv WASDLOOK.com WASDLOOK.COM
 
 ### Changing the mouselook code
 
-`HOOKS.H` is generated from `HOOKS.ASM`, the code that gets added to Heretic and Hexen, `ROTT.ASM`, the mouselook code for Rise of the Triad, `BLAKE.ASM`, the strafing code for both Blake Stone games, `CORR7.ASM`, the strafing code for Corridor 7, and `WOLF3D.ASM`, the strafing code for Wolfenstein 3D and Spear of Destiny. You only need this step if you change one of them. It requires Python 3 and [NASM](https://www.nasm.us/):
+`HOOKS.H` is generated from `HOOKS.ASM`, the code that gets added to Heretic and Hexen, `STRIFE.ASM` and `ROTT.ASM`, the mouselook code for Strife and Rise of the Triad, `BLAKE.ASM`, the strafing code for both Blake Stone games, `CORR7.ASM`, the strafing code for Corridor 7, and `WOLF3D.ASM`, the strafing code for Wolfenstein 3D and Spear of Destiny. You only need this step if you change one of them. It requires Python 3 and [NASM](https://www.nasm.us/):
 
 ```
 python3 mkhooks.py
@@ -259,6 +273,20 @@ These games can already draw the view looking up or down, but only the keyboard 
 By default, eight mouse counts move the view by one unit (see `/S`), and fractions are carried over to the next tic. One unit is one pixel at full view size.
 
 The tic command has no field for this, so in single player the value travels in `consistancy`, which only network games use. See the comments in `HOOKS.ASM` for the details.
+
+### Strife
+
+Strife runs on the Doom engine. Like Heretic, it can already look up and down: the player's `pitch` goes from -110 to 90, in the same units as Heretic, and the look keys move it by 6 per tic through bits in the tic command. There is no field in the tic command for a finer amount.
+
+The patch adds about 300 bytes of code, `STRIFE.ASM`, in the unused space after the end of the game's code, and changes three places:
+
+| Where | Change |
+|---|---|
+| `G_BuildTiccmd` | `forward += mousey;` calls `hook_tic` instead. In single player it moves `pitch` directly. In network games and demo recording, it presses the game's own look buttons |
+| `G_BuildTiccmd` | The run key no longer presses the center-view button (four NOPs) |
+| `P_ZMovement` | Landing calls `hook_land`, which skips centering the view in single player |
+
+Both versions have this code at the same addresses, except the landing code. See the comments in `STRIFE.ASM` for the details.
 
 ### Rise of the Triad
 
@@ -341,6 +369,18 @@ With `/K`, the patcher sets four scancodes in the `.CFG` file of the Doom games,
 | `key_strafeleft` | 51 (`,`) | 30 (A) |
 | `key_straferight` | 52 (`.`) | 32 (D) |
 
+Strife's `STRIFE.CFG` and built-in defaults get seven:
+
+| Setting | Original | Patched |
+|---|---|---|
+| `key_up` | 72 (Up arrow) | 17 (W) |
+| `key_down` | 80 (Down arrow) | 31 (S) |
+| `key_strafeleft` | 51 (`,`) | 30 (A) |
+| `key_straferight` | 52 (`.`) | 32 (D) |
+| `key_jump` | 30 (A) | 57 (Space) |
+| `key_mission` | 17 (W) | 50 (M) |
+| `key_use` | 57 (Space) | 18 (E) |
+
 Rise of the Triad's `CONFIG.ROT` and built-in defaults get six:
 
 | Setting | Original | Patched |
@@ -358,4 +398,4 @@ WASDLOOK is released under the [MIT License](LICENSE). This covers the patcher o
 
 ## Disclaimer
 
-This is an unofficial fan project, not affiliated with or endorsed by id Software, Raven Software or Apogee Software. All game names are trademarks of their respective owners. Use it at your own risk.
+This is an unofficial fan project, not affiliated with or endorsed by id Software, Raven Software, Rogue Entertainment or Apogee Software. All game names are trademarks of their respective owners. Use it at your own risk.

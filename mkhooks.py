@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Assembles HOOKS.ASM, ROTT.ASM, BLAKE.ASM, CORR7.ASM and WOLF3D.ASM and
-writes HOOKS.H, the patch tables for WASDLOOK.C.
+"""Assembles HOOKS.ASM, ROTT.ASM, STRIFE.ASM, BLAKE.ASM, CORR7.ASM and
+WOLF3D.ASM and writes HOOKS.H, the patch tables for WASDLOOK.C.
 
 Needs NASM. You only need this if you change one of the .ASM files.
 """
@@ -78,10 +78,8 @@ for game, g in GAMES.items():
     out.append('#define %s_STEP %d' % (game, speed[1]))
     out.append('')
 # ---------------------------------------------------------------------------
-# Rise of the Triad: ROTT.ASM. Both builds have the patched code at the same
-# addresses. Sites: (address, original bytes, new bytes), where new is
-# ('raw', hex), ('call', entry) or ('calljmp', entry, address to jump to
-# after the call). Entries are offsets in the added code.
+# Rise of the Triad (ROTT.ASM) and Strife (STRIFE.ASM). Both ROTT builds
+# have the patched code at the same addresses.
 
 ROTTSITES = [
     # PollMouseMove: no halving of the smaller motion, so that turning and
@@ -95,30 +93,55 @@ ROTTSITES = [
     (0x44c20, 'e897feffff', ('call', 10)),        # landing: SetNormalHorizon
     (0x44e92, 'f6c604754e', ('call', 16)),        # falling: tilt down
 ]
-ROTT = {
-    'ROTTDOS': dict(cave=0x97270, delta=0x54e54, oldsize=0x8726c),
-    'ROTTGOG': dict(cave=0x97230, delta=0x54c54, oldsize=0x8722c,
-                    define='GOG'),
-}
-ROTT_OBJSIZE = 0x29168                  # file offset of the code object size
-ROTT_SMOOTH, ROTT_STEP = 8, 16          # must match ROTT.ASM
 
-for game, g in ROTT.items():
+# Strife: STRIFE.ASM. Only the landing code is at different addresses.
+def strifesites(land):
+    return [
+        # G_BuildTiccmd: "forward += mousey" (add ebp,eax / mov [esp],ebp)
+        (0x15b85, '01c5892c24', ('call', 0)),
+        # G_BuildTiccmd: the run key no longer sets the centre-view button
+        (0x157a6, '804b0804', ('raw', '90909090')),
+        # P_ZMovement: landing sets player->centerview
+        (land, 'c7405501000000', ('call', 5)),
+    ]
+
+# Each game: .ASM file, linked address of the added code, file offset minus
+# linked address of the code object, old size of the code object.
+EXTRA = {
+    'ROTTDOS': dict(asm='ROTT.ASM', sites=ROTTSITES, cave=0x97270,
+                    delta=0x54e54, oldsize=0x8726c, objsize=0x29168,
+                    speed=(8, 16)),
+    'ROTTGOG': dict(asm='ROTT.ASM', sites=ROTTSITES, cave=0x97230,
+                    delta=0x54c54, oldsize=0x8722c, objsize=0x29168,
+                    speed=(8, 16), define='GOG'),
+    'STRIFE12': dict(asm='STRIFE.ASM', sites=strifesites(0x2c816),
+                     cave=0x59590, delta=0x31c54, oldsize=0x4958e,
+                     objsize=0x26798, speed=(8, 40)),
+    'STRIFE131': dict(asm='STRIFE.ASM', sites=strifesites(0x2ca46),
+                      cave=0x59800, delta=0x31e54, oldsize=0x497fe,
+                      objsize=0x26798, speed=(8, 40)),
+}
+
+# Sites: (address, original bytes, new bytes), where new is ('raw', hex),
+# ('call', entry) or ('calljmp', entry, address to jump to after the
+# call). Entries are offsets in the added code. The speed divisors must
+# match the .ASM files.
+for game, g in EXTRA.items():
     with tempfile.TemporaryDirectory() as tmp:
-        binfile = os.path.join(tmp, 'rott.bin')
+        binfile = os.path.join(tmp, 'code.bin')
         cmd = ['nasm', '-f', 'bin', '-DCAVE=0x%x' % g['cave'], '-o',
-               binfile, os.path.join(here, 'ROTT.ASM')]
+               binfile, os.path.join(here, g['asm'])]
         if 'define' in g:
             cmd.insert(3, '-D' + g['define'])
         subprocess.check_call(cmd)
         code = open(binfile, 'rb').read()
     speed = []
-    for div in ROTT_SMOOTH, ROTT_STEP:
+    for div in g['speed']:
         find = b'\xbb' + struct.pack('<I', div) + b'\x99\xf7\xfb'
         assert code.count(find) == 1
         speed.append(code.index(find) + 1)
     sites = []
-    for va, orig, new in ROTTSITES:
+    for va, orig, new in g['sites']:
         orig = bytes.fromhex(orig)
         if new[0] == 'raw':
             b = bytes.fromhex(new[1])
@@ -129,7 +152,7 @@ for game, g in ROTT.items():
             b += b'\x90' * (len(orig) - len(b))
         assert len(b) == len(orig)
         sites.append((va + g['delta'], orig, b))
-    sites.append((ROTT_OBJSIZE, struct.pack('<I', g['oldsize']),
+    sites.append((g['objsize'], struct.pack('<I', g['oldsize']),
                   struct.pack('<I', g['cave'] + len(code) - 0x10000)))
     low = game.lower()
     out.append('static const byte %s_code[] = {\n      %s };'
