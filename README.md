@@ -32,22 +32,6 @@ It patches the original DOS executables directly. Nothing stays resident in memo
 
 The patcher checks the file size and the bytes it is about to change. If they don't match, it leaves the file alone. If you have an older version, update the game first.
 
-The DOS versions of Final Doom's two games, TNT: Evilution and The Plutonia Experiment, share one executable, also named `DOOM2.EXE`. The patcher tells it apart from Doom II by itself. Run it in each game's directory. Both releases of Final Doom have the same size and are patched at the same positions.
-
-Master Levels for Doom II also works, because it runs on Doom II's own `DOOM2.EXE`. Patch that file as usual.
-
-Blake Stone: Aliens of Gold is supported in its full (registered) versions. The shareware episode is not supported.
-
-Wolfenstein 3D 1.4 was released several times with different executables. Three are supported, all full six-episode versions, and all show "V1.4" on the title screen. You can tell them apart by the startup screen:
-
-- **id Software release** (September 1993): id Software's logo on both sides
-- **Apogee 1.4g** (October 1994): Apogee's logo on the right. This release has the cheat codes back
-- **Activision release**, also the one sold on GOG: Activision's logo on the right. It is built for the 386
-
-Other releases of 1.4, and the shareware executable, are not supported yet.
-
-Spear of Destiny is supported in its original DOS release, the one that asks a question from the manual before you can play, and in the GOG release, which also comes with GOG's Wolfenstein 3D. The mission packs are not supported yet.
-
 No game files are included. You need your own copy of the games.
 
 ## Usage
@@ -111,11 +95,15 @@ Before changing anything, the patcher saves copies of the originals:
 
 ## Notes
 
+### DOOM
+
 - **Running:** in the Doom games, either Shift key works with the default `key_speed` setting (54).
 - **Other mouse buttons:** these are not changed. By default, holding the right button makes the mouse strafe instead of turn, and the middle button walks forward.
 - **Cheat codes:** with WASD movement, typing a code that contains W, A, S or D also moves you slightly.
 - **"This version of DOOM has been modified":** this message is not caused by the patch. The original game shows it too, whenever extra levels are loaded with `-file`, as with Master Levels. Press Enter to continue.
 - **Read-only files:** if the patcher cannot write to the executable, run `ATTRIB -R` on it and try again.
+- The DOS versions of Final Doom's two games, TNT: Evilution and The Plutonia Experiment, share one executable, also named `DOOM2.EXE`. The patcher tells it apart from Doom II by itself. Run it in each game's directory. Both releases of Final Doom have the same size and are patched at the same positions.
+- Master Levels for Doom II also works, because it runs on Doom II's own `DOOM2.EXE`. Patch that file as usual.
 
 ### Blake Stone
 
@@ -130,6 +118,7 @@ These notes apply to both Aliens of Gold and Planet Strike.
 - **E opens doors and uses things** instead of Space. The game's controls menu doesn't accept Q, W or E, so `/K` sets this directly.
 - **The keys are set in the game's config file** (`CONFIG.BS6` for Aliens of Gold, `CONFIG.VSI` for Planet Strike), and in the game's defaults for when there is no `CONFIG.BS6` yet. If you changed the movement keys or the use key in the game's menu, `/K` leaves that one as it is. With your own movement keys, your left and right keys strafe instead of turning.
 - `/S` and `/I` do nothing in Blake Stone.
+- Blake Stone: Aliens of Gold is supported in its full (registered) versions. The shareware episode is not supported.
 
 ### Corridor 7
 
@@ -142,7 +131,15 @@ These notes apply to both Aliens of Gold and Planet Strike.
 
 ### Wolfenstein 3D and Spear of Destiny
 
-These notes apply to both games. Spear of Destiny uses `CONFIG.SOD` and `SPEAR.ORG` where Wolfenstein 3D uses `CONFIG.WL6` and `WOLF3D.ORG`.
+Wolfenstein 3D 1.4 was released several times with different executables. Three are supported, all full six-episode versions, and all show "V1.4" on the title screen. You can tell them apart by the startup screen:
+
+- **id Software release** (September 1993): id Software's logo on both sides
+- **Apogee 1.4g** (October 1994): Apogee's logo on the right. This release has the cheat codes back
+- **Activision release**, also the one sold on GOG: Activision's logo on the right. It is built for the 386
+
+Other releases of 1.4, and the shareware executable, are not supported yet.
+
+These notes apply to both games. Spear of Destiny uses `CONFIG.SOD` and `SPEAR.EXE` where Wolfenstein 3D uses `CONFIG.WL6` and `WOLF3D.EXE`.
 
 - **WASD (`/K`)** works as in Blake Stone: A and D strafe while the mouse turns, at the original keyboard strafing speed, and faster while running. Holding the strafe key works as before.
 - **No other keys change.** Q, W, E, A, S and D have no actions of their own in normal play. W, E, Q and S are debug keys, but only while Tab is held in the debug mode started with `-goobers`. A is part of a hidden message (B, A and T together), and D of the credits screen shown when I and D are held at startup. Both are left as they are.
@@ -153,6 +150,7 @@ These notes apply to both games. Spear of Destiny uses `CONFIG.SOD` and `SPEAR.O
 - **Undo** copies the `.ORG` file back, and puts back the keys you had before `/K`. If the backup is missing, it removes the patch from the file instead, which also works the same.
 - **Spear of Destiny's question from the manual** is not affected.
 - `/S` and `/I` do nothing in these games.
+- Spear of Destiny is supported in its original DOS release, the one that asks a question from the manual before you can play, and in the GOG release, which also comes with GOG's Wolfenstein 3D. The mission packs are also supported since they use the same `SPEAR.EXE` (at least on the GOG release).
 
 ### Heretic and Hexen
 
