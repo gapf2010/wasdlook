@@ -217,6 +217,36 @@ BLAKE = {
              'fca46669c096000000665052900ee82a0983c406eb69833efca4007d628b542a'
              '83c25a81fa68017c0481ea6801a1fca4f7d8660fbfc06669c096000000665052'
              '900ee8f60883c406eb35')),
+    # Spear of Destiny, original DOS release: packed with LZEXE
+    'SODDOS': dict(name='soddos', asm='WOLF3D.ASM', define='SODDOS',
+        region=0x11d94 + 0x2400, sites=[
+        (0xcfb2 + 0x2400, '01069894', NOP4, NOP4),
+        (0xced0 + 0x2400, w3key('sub', '9a94'), None, w3key('sub', '2b8d')),
+        (0xcef2 + 0x2400, w3key('add', '9a94'), None, w3key('add', '2b8d')),
+        (0xcf51 + 0x2400, w3key('sub', '9a94'), None, w3key('sub', '2b8d')),
+        (0xcf70 + 0x2400, w3key('add', '9a94'), None, w3key('add', '2b8d')),
+        (0x393a6 + 0x2400, '48004d0050004b00', None,
+         '110020001f001e00'),
+        ],
+        orig=('833e8a9400746c833e9a94007e2d8b7c2a83c7a60bff7d0481c76801a19a9499'
+             '505233d2b89600595b9ab3120000525057900ee80f0a83c406eb6d833e9a9400'
+             '7d668b7c2a83c75a81ff68017c0481ef6801a19a94f7d899505233d2b8960059'
+             '5b9ab3120000525057900ee8d70983c406eb35')),
+    # Spear of Destiny, GOG release: packed with LZEXE, built for the 386
+    'SODGOG': dict(name='sodgog', asm='WOLF3D.ASM', define='SODGOG',
+        region=0x1293c + 0x2400, sites=[
+        (0xdd86 + 0x2400, '0106f0a2', NOP4, NOP4),
+        (0xdca4 + 0x2400, w3key('sub', 'f2a2'), None, w3key('sub', 'b399')),
+        (0xdcc6 + 0x2400, w3key('add', 'f2a2'), None, w3key('add', 'b399')),
+        (0xdd25 + 0x2400, w3key('sub', 'f2a2'), None, w3key('sub', 'b399')),
+        (0xdd44 + 0x2400, w3key('add', 'f2a2'), None, w3key('add', 'b399')),
+        (0x3b980 + 0x2400, '48004d0050004b00', None,
+         '110020001f001e00'),
+        ],
+        orig=('833ee2a2007463833ef2a2007e288b542a83c2a60bd27d0481c26801660fbf06'
+             'f2a26669c096000000665052900ee88c0983c406eb69833ef2a2007d628b542a'
+             '83c25a81fa68017c0481ea6801a1f2a2f7d8660fbfc06669c096000000665052'
+             '900ee8580983c406eb35')),
 }
 
 def blakecode(ver, g):
@@ -238,7 +268,8 @@ def blakecode(ver, g):
 
 
 out.append('/* Wolfenstein 3D engine games: Blake Stone: Aliens of Gold,')
-out.append('   Blake Stone: Planet Strike, Corridor 7 and Wolfenstein 3D */')
+out.append('   Blake Stone: Planet Strike, Corridor 7, Wolfenstein 3D and')
+out.append('   Spear of Destiny */')
 for ver, g in BLAKE.items():
     sites = [(ofs, bytes.fromhex(o), bytes.fromhex(m) if m else None,
               bytes.fromhex(w)) for ofs, o, m, w in g['sites']]

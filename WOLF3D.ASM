@@ -1,6 +1,10 @@
-; WOLF3D.ASM - WASD strafing for Wolfenstein 3D 1.4: the id Software
-;              release (not packed), Apogee's 1.4g (packed, -DAPOGEE) and
-;              the GOG release (packed, built for the 386, -DGOG)
+; WOLF3D.ASM - WASD strafing for Wolfenstein 3D 1.4 and Spear of Destiny
+;
+;   (none)     Wolfenstein 3D, id Software release
+;   -DAPOGEE   Wolfenstein 3D 1.4g, Apogee
+;   -DGOG      Wolfenstein 3D, GOG release (built for the 386)
+;   -DSODDOS   Spear of Destiny, original DOS release
+;   -DSODGOG   Spear of Destiny, GOG release (built for the 386)
 ;
 ; Assembled by mkhooks.py (NASM) into HOOKS.H. With /K it replaces the
 ; strafing code at the start of ControlMovement, from
@@ -20,7 +24,7 @@
 ; The keys are capped at 700, run speed at the 10 tics the game allows,
 ; in case the word built up while the player could not move.
 ;
-; In the GOG release the strafing code is 106 bytes and uses 386
+; In the GOG releases the strafing code is 106 bytes and uses 386
 ; instructions, with no far calls, so it is simply replaced. That build
 ; doesn't save DI, so the code there uses DX for the angle.
 ;
@@ -32,7 +36,10 @@
 
         bits 16
 
+%define LXMUL     0x12e5                ; offset of the long multiply
+
 %ifdef GOG
+  %define I386
   %define START     0x11e90
   %define TURNING   0x11efa
   %define FORWARD   0x11f2f
@@ -41,6 +48,27 @@
   %define CONTROLX  0xa4fc
   %define BT_STRAFE 0xa4ec
   %define KEYBOARD  0x9c4b
+%elifdef SODGOG
+  %define I386
+  %define START     0x1293c
+  %define TURNING   0x129a6
+  %define FORWARD   0x129db
+  %define THRUST    0x132f9
+  %define SEGBASE   0x128e0
+  %define CONTROLX  0xa2f2
+  %define BT_STRAFE 0xa2e2
+  %define KEYBOARD  0x98b5
+%elifdef SODDOS
+  %define START     0x11d94
+  %define TURNING   0x11e07
+  %define FORWARD   0x11e3c
+  %define THRUST    0x127d9
+  %define SEGBASE   0x11d20
+  %define CONTROLX  0x949a
+  %define BT_STRAFE 0x948a
+  %define KEYBOARD  0x8c2d
+  %undef  LXMUL
+  %define LXMUL     0x12b3
 %elifdef APOGEE
   %define START     0x11d18
   %define TURNING   0x11d8b
@@ -62,9 +90,8 @@
 %endif
 %define STRAFEX   KEYBOARD + 2 * 0x7f
 %define ANGLE     0x2a                  ; objtype.angle
-%define LXMUL     0x12e5                ; offset of the long multiply
 %define MAXK      700
-%ifdef GOG
+%ifdef I386
   %define SIZE    0x6a
 %else
   %define SIZE    0x73
@@ -72,7 +99,7 @@
 
         org START
 
-%ifdef GOG
+%ifdef I386
         cpu     386
 ; SI = player object. The same as below, but DI must be kept.
         xor     ax, ax

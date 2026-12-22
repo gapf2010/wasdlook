@@ -1,11 +1,11 @@
 # WASDLOOK
 
-A small DOS patcher that gives the original Doom, Doom II, Final Doom, Heretic, Hexen, Blake Stone: Aliens of Gold, Blake Stone: Planet Strike, Corridor 7 and Wolfenstein 3D modern-style controls:
+A small DOS patcher that gives the original Doom, Doom II, Final Doom, Heretic, Hexen, Blake Stone: Aliens of Gold, Blake Stone: Planet Strike, Corridor 7, Wolfenstein 3D and Spear of Destiny modern-style controls:
 
 - **Doom, Doom II and Final Doom:** the mouse only turns left and right. Moving it up or down no longer walks you forward or backward
 - **Heretic and Hexen:** smooth mouselook. The mouse turns, and also looks up and down
 - **Blake Stone: Aliens of Gold and Planet Strike:** the mouse only turns, as in Doom
-- **Corridor 7 and Wolfenstein 3D:** the mouse only turns, as in Doom
+- **Corridor 7, Wolfenstein 3D and Spear of Destiny:** the mouse only turns, as in Doom
 - **WASD movement** in all of them, if you want it (`/K`)
 
 It patches the original DOS executables directly. Nothing stays resident in memory, there is no source port involved, and every change can be undone.
@@ -27,6 +27,8 @@ It patches the original DOS executables directly. Nothing stays resident in memo
 | Wolfenstein 3D 1.4, id Software release (1993) | `WOLF3D.EXE` | 259,310 | `8ed31fa77d893d8553279af131fdb296` |
 | Wolfenstein 3D 1.4g, Apogee (1994) | `WOLF3D.EXE` | 110,715 | `da82afe5e7c8098b1d3d762775d7853a` |
 | Wolfenstein 3D 1.4, Activision release (also sold on GOG) | `WOLF3D.EXE` | 108,779 | `ce402023d1c5dc16307c62df639940cb` |
+| Spear of Destiny, original DOS release | `SPEAR.EXE` | 112,835 | `0376eedb042a80387391a34b5ca4ce8e` |
+| Spear of Destiny, GOG release | `SPEAR.EXE` | 113,418 | `066edc6f078b283101c26e8b412c6576` |
 
 The patcher checks the file size and the bytes it is about to change. If they don't match, it leaves the file alone. If you have an older version, update the game first.
 
@@ -42,7 +44,9 @@ Wolfenstein 3D 1.4 was released several times with different executables. Three 
 - **Apogee 1.4g** (October 1994): Apogee's logo on the right. This release has the cheat codes back
 - **Activision release**, also the one sold on GOG: Activision's logo on the right. It is built for the 386
 
-Other releases of 1.4, and the shareware and Spear of Destiny executables, are not supported yet.
+Other releases of 1.4, and the shareware executable, are not supported yet.
+
+Spear of Destiny is supported in its original DOS release, the one that asks a question from the manual before you can play, and in the GOG release, which also comes with GOG's Wolfenstein 3D. The mission packs are not supported yet.
 
 No game files are included. You need your own copy of the games.
 
@@ -98,11 +102,12 @@ Before changing anything, the patcher saves copies of the originals:
 | `BS_FIRE.EXE` | `BS_FIRE.ORG` |
 | `CORR7CD.EXE` | `CORR7CD.ORG` |
 | `WOLF3D.EXE` | `WOLF3D.ORG` |
+| `SPEAR.EXE` | `SPEAR.ORG` |
 | `DEFAULT.CFG` | `DEFAULT.ORG` |
 | `HERETIC.CFG` | `HERCFG.ORG` |
 | `HEXEN.CFG` | `HEXCFG.ORG` |
 
-`/U` restores the original bytes in the executable, and your previous movement keys if you used `/K`. For Blake Stone, Corridor 7 and Wolfenstein 3D, it copies the `.ORG` file back (see below). It leaves the `.ORG` files in place.
+`/U` restores the original bytes in the executable, and your previous movement keys if you used `/K`. For Blake Stone, Corridor 7, Wolfenstein 3D and Spear of Destiny, it copies the `.ORG` file back (see below). In these games, `/K` also keeps the keys you had in a small `.KEY` file named after the game (`SPEAR.KEY`, for example), and `/U` puts them back and deletes it. It leaves the `.ORG` files in place.
 
 ## Notes
 
@@ -117,7 +122,7 @@ Before changing anything, the patcher saves copies of the originals:
 These notes apply to both Aliens of Gold and Planet Strike.
 
 - **The executable gets bigger:** `BS_AOG.EXE` and `BS_FIRE.EXE` are compressed with LZEXE, as many DOS games of their time were. The patcher unpacks them into normal executables (about 340 KB instead of 140 KB) and patches that. The unpacked game runs the same.
-- **Undo** copies `BS_AOG.ORG` or `BS_FIRE.ORG` back. If the backup is missing, it removes the patch from the unpacked file instead, which also works the same.
+- **Undo** copies `BS_AOG.ORG` or `BS_FIRE.ORG` back, and puts back the keys you had before `/K`. If the backup is missing, it removes the patch from the unpacked file instead, which also works the same.
 - **WASD (`/K`):** the game has no strafe-left and strafe-right keys of its own (you hold the strafe key and turn instead). With `/K`, the patch adds new code so that A and D strafe while the mouse turns, at the same speed as the original keyboard strafing, and faster while running. Holding the strafe key works as before.
 - **Q, W and E no longer turn you:** in the original, Q and E turn you 90 degrees left and right, and W turns you around. With `/K` these are removed, so W only walks forward.
 - **S no longer turns the sound effects on and off.** Use the sound menu (F4) instead.
@@ -132,18 +137,22 @@ These notes apply to both Aliens of Gold and Planet Strike.
 - **The run key only makes you faster.** In the original, holding the run key with the mouse enabled also walks you forward. `/K` removes that, so running works as in the other games. Without `/K` it is left as it is.
 - **S's own action moves to Z.** By default S toggles one of the on-screen displays, which would happen every time you walk back. `/K` moves it to Z.
 - **The keys are set in `CONFIG.DAT`**, and in the game's defaults for when there is no `CONFIG.DAT` yet. If you changed them in the game's menu, `/K` leaves them as they are. The game's controls menu accepts E, so bind "use" there if you want it on E.
-- **Undo** copies `CORR7CD.ORG` back, and sets the keys back to the arrows and S. If the backup is missing, it removes the patch from the file instead, which gives the same original.
+- **Undo** copies `CORR7CD.ORG` back, and puts back the keys you had before `/K`. If the backup is missing, it removes the patch from the file instead, which gives the same original.
 - `/S` and `/I` do nothing in Corridor 7.
 
-### Wolfenstein 3D
+### Wolfenstein 3D and Spear of Destiny
+
+These notes apply to both games. Spear of Destiny uses `CONFIG.SOD` and `SPEAR.ORG` where Wolfenstein 3D uses `CONFIG.WL6` and `WOLF3D.ORG`.
 
 - **WASD (`/K`)** works as in Blake Stone: A and D strafe while the mouse turns, at the original keyboard strafing speed, and faster while running. Holding the strafe key works as before.
-- **No other keys change.** Q, W, E, A, S and D have no actions of their own in normal play. W, E, Q and S are debug keys, but only while Tab is held in the debug mode started with `-goobers`. A is part of a hidden message (B, A and T together), which is left as it is.
+- **No other keys change.** Q, W, E, A, S and D have no actions of their own in normal play. W, E, Q and S are debug keys, but only while Tab is held in the debug mode started with `-goobers`. A is part of a hidden message (B, A and T together), and D of the credits screen shown when I and D are held at startup. Both are left as they are.
 - **Use key:** the game's controls menu accepts any key, so bind "open" to E there if you want it.
 - **The movement keys are set in `CONFIG.WL6`**, and in the game's defaults for when there is no `CONFIG.WL6` yet. If you changed them in the game's menu, `/K` leaves them as they are. With your own movement keys, your left and right keys strafe instead of turning.
-- **The Apogee and GOG executables get bigger:** they are compressed with LZEXE, like Blake Stone's, so the patcher unpacks them (about 290 KB and 260 KB, instead of 110 KB). The id Software executable is not compressed.
-- **Undo** copies `WOLF3D.ORG` back, and sets the keys back to the arrows. If the backup is missing, it removes the patch from the file instead, which also works the same.
-- `/S` and `/I` do nothing in Wolfenstein 3D.
+- **Keys you set yourself:** if the movement keys are already WASD, `/K` says so and leaves them. `/U` puts back whatever you had, so your own WASD stays WASD.
+- **The executable gets bigger,** except Wolfenstein 3D's id Software release: the others are compressed with LZEXE, like Blake Stone's, so the patcher unpacks them (from about 110 KB to between 250 and 290 KB). The unpacked game runs the same.
+- **Undo** copies the `.ORG` file back, and puts back the keys you had before `/K`. If the backup is missing, it removes the patch from the file instead, which also works the same.
+- **Spear of Destiny's question from the manual** is not affected.
+- `/S` and `/I` do nothing in these games.
 
 ### Heretic and Hexen
 
@@ -164,7 +173,8 @@ These notes apply to both Aliens of Gold and Planet Strike.
 | Blake Stone: Aliens of Gold 2.1 and 3.0 | Played in DOSBox |
 | Blake Stone: Planet Strike 1.01 | Played in DOSBox |
 | Corridor 7, CD version | Played in DOSBox |
-| Wolfenstein 3D 1.4: id Software, Apogee 1.4g and GOG | Checked in an emulator and DOSBox, not yet played |
+| Wolfenstein 3D 1.4: id Software, Apogee 1.4g and GOG | Played in DOSBox |
+| Spear of Destiny: original DOS and GOG releases | Checked in an emulator and DOSBox, not yet played |
 
 Multiplayer and real DOS hardware have not been tested. On plain DOS, load a mouse driver such as CTMOUSE before starting the game.
 
@@ -204,7 +214,7 @@ mv WASDLOOK.com WASDLOOK.COM
 
 ### Changing the mouselook code
 
-`HOOKS.H` is generated from `HOOKS.ASM`, the code that gets added to Heretic and Hexen, `BLAKE.ASM`, the strafing code for both Blake Stone games, `CORR7.ASM`, the strafing code for Corridor 7, and `WOLF3D.ASM`, the strafing code for Wolfenstein 3D. You only need this step if you change one of them. It requires Python 3 and [NASM](https://www.nasm.us/):
+`HOOKS.H` is generated from `HOOKS.ASM`, the code that gets added to Heretic and Hexen, `BLAKE.ASM`, the strafing code for both Blake Stone games, `CORR7.ASM`, the strafing code for Corridor 7, and `WOLF3D.ASM`, the strafing code for Wolfenstein 3D and Spear of Destiny. You only need this step if you change one of them. It requires Python 3 and [NASM](https://www.nasm.us/):
 
 ```
 python3 mkhooks.py
@@ -270,14 +280,22 @@ With `/K`, the patcher also:
 - replaces the first 150 bytes of the strafing code in `ControlMovement` with `CORR7.ASM`. Like `BLAKE.ASM`, it strafes with the left and right keys and then lets the mouse turn. On the levels where the game uses its own speed function, the original speed calculation is reused
 - sets the default movement keys to WASD, and moves the default for S's action to Z
 
-### Wolfenstein 3D
+### Wolfenstein 3D and Spear of Destiny
 
-Wolfenstein 3D's `PollMouseMove` adds the vertical mouse motion to the forward movement in one place, a four-byte `add [controly], ax`, which the patcher replaces with four NOPs. It is at offset `0xFBAB` in the id Software executable, `0xF4A4` in Apogee's and `0xF6AF` in the GOG one, after unpacking. The files are recognized the same way as Blake Stone's.
+`PollMouseMove` adds the vertical mouse motion to the forward movement in one place, a four-byte `add [controly], ax`, which the patcher replaces with four NOPs. The files are recognized the same way as Blake Stone's.
+
+| Version | Offset, after unpacking |
+|---|---|
+| Wolfenstein 3D, id Software release | `0xFBAB` |
+| Wolfenstein 3D 1.4g, Apogee | `0xF4A4` |
+| Wolfenstein 3D, GOG | `0xF6AF` |
+| Spear of Destiny, original DOS release | `0xF3B2` |
+| Spear of Destiny, GOG | `0x10186` |
 
 With `/K`, the patcher also:
 
 - changes the four places in `PollKeyboardMove` where the left and right keys turn the player, so they add to a word of their own instead (the keyboard state entry for scan code 127, which no key uses). The game still scales them by the frame time and the run key
-- replaces the strafing code at the start of `ControlMovement` with `WOLF3D.ASM` (115 bytes, or 106 in the GOG build). It reads and clears that word, strafes with it, and then lets the mouse turn. The original speed calculation is reused, except in the GOG build, which does it with 386 instructions, as the original code there does
+- replaces the strafing code at the start of `ControlMovement` with `WOLF3D.ASM` (115 bytes, or 106 in the GOG builds). It reads and clears that word, strafes with it, and then lets the mouse turn. The original speed calculation is reused, except in the GOG builds, which do it with 386 instructions, as their original code does
 - sets the default movement keys to WASD
 
 Demo playback never reads the keyboard, so the game's demos play as recorded.

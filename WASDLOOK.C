@@ -1,7 +1,7 @@
 /*
  * WASDLOOK - better mouse control and optional WASD movement for DOS
- *            Doom, Doom II, Heretic, Hexen, Blake Stone, Corridor 7
- *            and Wolfenstein 3D
+ *            Doom, Doom II, Heretic, Hexen, Blake Stone, Corridor 7,
+ *            Wolfenstein 3D and Spear of Destiny
  *
  * Patches, in the current directory:
  *   DOOM.EXE     The Ultimate Doom 1.9   (715493 bytes)
@@ -13,6 +13,7 @@
  *   BS_FIRE.EXE  Blake Stone: Planet Strike 1.01
  *   CORR7CD.EXE  Corridor 7: Alien Invasion, CD version
  *   WOLF3D.EXE   Wolfenstein 3D 1.4: id Software release, Apogee 1.4g, GOG
+ *   SPEAR.EXE    Spear of Destiny: original DOS release, GOG
  * and, with /K, the four movement keys in the matching .CFG file.
  *
  * What changes in the EXE:
@@ -26,6 +27,7 @@
  *   Corridor 7:      the same as Blake Stone, not packed. See CORR7.ASM.
  *   Wolfenstein 3D:  the same as Blake Stone; the Apogee and GOG EXEs are
  *                    packed, the id Software one is not. See WOLF3D.ASM.
+ *   Spear of Destiny: the same as Wolfenstein 3D; both EXEs are packed.
  *   All, with /K:    the built-in default movement keys become WASD. The
  *                    games only use these when there is no .CFG file.
  *
@@ -86,7 +88,8 @@ static const int keywasd[NKEYS]  = { 17, 31, 30, 32 };  /* W  S    A D */
    use... The game's controls menu does not accept Q, W or E, so /K sets
    the use key here. Corridor 7's CONFIG.DAT has the same layout at offset
    212; its 14th button is on S, which /K moves to Z. Wolfenstein 3D's
-   CONFIG.WL6 has the movement keys at offset 478. */
+   CONFIG.WL6 and Spear of Destiny's CONFIG.SOD have the movement keys at
+   offset 478. */
 
 typedef struct {
     long ofs;
@@ -531,7 +534,17 @@ static const blake_t blakes[] = {
       "WOLF3D.EXE", "WOLF3D.ORG", "CONFIG.WL6",
       w3cfg, COUNT(w3cfg),
       108779L, 263230L, 0x6D818DBEUL, 0xD2BB5619UL,
-      wolfgog_site, COUNT(wolfgog_site) }
+      wolfgog_site, COUNT(wolfgog_site) },
+    { "Spear of Destiny (original DOS release)",
+      "SPEAR.EXE", "SPEAR.ORG", "CONFIG.SOD",
+      w3cfg, COUNT(w3cfg),
+      112835L, 255646L, 0xF8DD4A07UL, 0x65F446CFUL,
+      soddos_site, COUNT(soddos_site) },
+    { "Spear of Destiny (GOG release)",
+      "SPEAR.EXE", "SPEAR.ORG", "CONFIG.SOD",
+      w3cfg, COUNT(w3cfg),
+      113418L, 266110L, 0x4D38A060UL, 0xAA779261UL,
+      sodgog_site, COUNT(sodgog_site) }
 };
 
 /* The game being patched: set from blakes[] before calling doblake */
@@ -828,11 +841,54 @@ static int setsites(const char *name, const blake_t *b, int state)
     return ok;
 }
 
+/* The config file's keys from before the first /K are kept in a small
+   file named like the backup, with .KEY instead of .ORG, so that /U can
+   put back keys the user had chosen. Without it (patched by an older
+   WASDLOOK), /U sets the game's original keys. */
+#define MAXKEYBYTES 16
+
+static const char *keyfile(void)
+{
+    static char name[13];
+
+    strcpy(name, blakebak);
+    strcpy(strchr(name, '.'), ".KEY");
+    return name;
+}
+
+static void savekeys(const byte *keys, unsigned n)
+{
+    FILE *f;
+
+    if (exists(keyfile())) return;
+    f = fopen(keyfile(), "wb");
+    if (!f || fwrite(keys, 1, n, f) != n) {
+        if (f) fclose(f);
+        remove(keyfile());
+        printf("%s: cannot write. /U will set the original keys.\n",
+               keyfile());
+        return;
+    }
+    if (fclose(f)) remove(keyfile());
+}
+
+static int loadkeys(byte *keys, unsigned n)
+{
+    FILE *f = fopen(keyfile(), "rb");
+    int ok;
+
+    if (!f) return 0;
+    ok = fread(keys, 1, n, f) == n && getc(f) == EOF;
+    fclose(f);
+    return ok;
+}
+
 static int blakecfg(int undo)
 {
     FILE *f;
-    byte b[8];
-    int i, ok = 1;
+    byte cur[MAXKEYBYTES], saved[MAXKEYBYTES];
+    unsigned n = 0, p;
+    int i, ok = 1, havesaved = 0;
 
     f = fopen(bscfgname, "r+b");
     if (!f) {
@@ -842,16 +898,30 @@ static int blakecfg(int undo)
         return 1;
     }
     for (i = 0; i < ncurkeys; i++) {
-        const bscfg_t *c = &curkeys[i];
-        const byte *from = undo ? c->wasd : c->stock;
-        const byte *to = undo ? c->stock : c->wasd;
-
-        if (!readat(f, c->ofs, b, c->len)) {
+        if (!readat(f, curkeys[i].ofs, cur + n, curkeys[i].len)) {
             printf("%s: not a file I know. Not changed.\n", bscfgname);
-            ok = -1;
-            break;
+            fclose(f);
+            return -1;
         }
-        if (!memcmp(b, to, c->len)) continue;
+        n += curkeys[i].len;
+    }
+    if (undo)
+        havesaved = loadkeys(saved, n);
+    else
+        savekeys(cur, n);
+
+    for (i = 0, p = 0; i < ncurkeys; p += curkeys[i].len, i++) {
+        const bscfg_t *c = &curkeys[i];
+        const byte *b = cur + p;
+        const byte *from = undo ? c->wasd : c->stock;
+        const byte *to = undo ? (havesaved ? saved + p : c->stock) : c->wasd;
+
+        if (!memcmp(b, to, c->len)) {
+            if (!undo)
+                printf("%s: %s already set to %s.\n", bscfgname, c->what,
+                       c->wasdname);
+            continue;
+        }
         if (memcmp(b, from, c->len)) {
             printf("%s: you changed the %s yourself. Not changed.\n",
                    bscfgname, c->what);
@@ -864,14 +934,19 @@ static int blakecfg(int undo)
             ok = -1;
             break;
         }
-        if (undo)
+        if (!undo)
+            printf("%s: %s set to %s.\n", bscfgname, c->what,
+                   c->wasdname);
+        else if (!memcmp(to, c->stock, c->len))
             printf("%s: %s set back to %s.\n", bscfgname, c->what,
                    c->stockname);
         else
-            printf("%s: %s set to %s.\n", bscfgname, c->what,
-                   c->wasdname);
+            printf("%s: %s set back to the ones you had.\n", bscfgname,
+                   c->what);
     }
     if (fclose(f)) ok = -1;
+    if (undo && ok > 0 && havesaved)
+        remove(keyfile());
     return ok;
 }
 
@@ -983,7 +1058,8 @@ static int doblake(int undo, int dokeys)
 static int usage(void)
 {
     printf("Run it in your game directory (Doom, Doom II, Final Doom,\n"
-           "Heretic, Hexen, Blake Stone, Corridor 7 or Wolfenstein 3D):\n\n"
+           "Heretic, Hexen, Blake Stone, Corridor 7, Wolfenstein 3D or\n"
+           "Spear of Destiny):\n\n"
            "  WASDLOOK      mouse only turns (and looks up/down in\n"
            "                Heretic and Hexen). Keys are not changed\n"
            "  WASDLOOK /K   same, and set the movement keys to WASD\n"
@@ -1019,7 +1095,8 @@ int main(int argc, char **argv)
     const char *lastcfg = "";
 
     printf("WASDLOOK 2.4 - mouse and WASD patcher for DOS Doom, Heretic,"
-           " Hexen,\nBlake Stone, Corridor 7 and Wolfenstein 3D\n\n");
+           " Hexen,\nBlake Stone, Corridor 7, Wolfenstein 3D"
+           " and Spear of Destiny\n\n");
     for (i = 1; i < argc; i++) {
         const char *a = argv[i];
         if ((a[0] != '/' && a[0] != '-') || !a[1]) return usage();
