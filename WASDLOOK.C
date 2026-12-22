@@ -1,7 +1,7 @@
 /*
  * WASDLOOK - better mouse control and optional WASD movement for DOS
- *            Doom, Doom II, Heretic, Hexen, Blake Stone, Corridor 7,
- *            Wolfenstein 3D and Spear of Destiny
+ *            Doom, Doom II, Heretic, Hexen, Rise of the Triad, Blake
+ *            Stone, Corridor 7, Wolfenstein 3D and Spear of Destiny
  *
  * Patches, in the current directory:
  *   DOOM.EXE     The Ultimate Doom 1.9   (715493 bytes)
@@ -9,18 +9,21 @@
  *   DOOM2.EXE    Final Doom 1.9          (722629 bytes)
  *   HERETIC.EXE  Heretic 1.3             (728031 bytes)
  *   HEXEN.EXE    Hexen 1.1               (923019 bytes)
+ *   ROTT.EXE     Rise of the Triad 1.3: original DOS release, GOG
  *   BS_AOG.EXE   Blake Stone: Aliens of Gold 2.1 and 3.0
  *   BS_FIRE.EXE  Blake Stone: Planet Strike 1.01
  *   CORR7CD.EXE  Corridor 7: Alien Invasion, CD version
  *   WOLF3D.EXE   Wolfenstein 3D 1.4: id Software release, Apogee 1.4g, GOG
  *   SPEAR.EXE    Spear of Destiny: original DOS release, GOG
- * and, with /K, the four movement keys in the matching .CFG file.
+ * and, with /K, the movement keys in the matching config file.
  *
  * What changes in the EXE:
  *   All Doom games:  "forward += mousey;" is removed, so the mouse only
  *                    turns.
  *   Heretic, Hexen:  the same, and vertical mouse motion looks up and
  *                    down instead. See HOOKS.ASM.
+ *   Rise of the Triad: the same as Heretic. See ROTT.ASM. /K also moves
+ *                    Aim from A to X, and Use to E.
  *   Blake Stone:     the same as Doom, and with /K strafing keys. Its EXE
  *                    is packed with LZEXE, so it is unpacked first. See the
  *                    Blake Stone section and BLAKE.ASM.
@@ -40,8 +43,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define NKEYS 4
-#define MAXPATCH 9
+#define MAXKEYS 6
+#define MAXPATCH 12
 
 typedef unsigned char byte;
 
@@ -76,11 +79,31 @@ static const patch_t final_patch[] = {
       { 0x01, 0xC5, 0x89, 0x2C, 0x24, 0x85, 0xFF, 0x74, 0x0B },
       { 0x90, 0x90, 0x89, 0x2C, 0x24, 0x85, 0xFF, 0x74, 0x0B } } };
 
-/* Scancodes, as stored in the .CFG and in the EXE's defaults table */
-static const char *keyname[NKEYS] =
-    { "key_up", "key_down", "key_strafeleft", "key_straferight" };
-static const int keystock[NKEYS] = { 72, 80, 51, 52 };  /* Up Down , . */
-static const int keywasd[NKEYS]  = { 17, 31, 30, 32 };  /* W  S    A D */
+/* The keys /K sets: their names in the text config file, and their
+   scancodes, as stored there and in the EXE's defaults table. */
+typedef struct {
+    int n;
+    const char *name[MAXKEYS];
+    int stock[MAXKEYS], wasd[MAXKEYS];
+    const char *format;         /* how a line of the config file is written */
+    const char *note;           /* printed when /K sets the keys, or NULL */
+} keyset_t;
+
+static const keyset_t doomkeys = {
+    4, { "key_up", "key_down", "key_strafeleft", "key_straferight" },
+    { 72, 80, 51, 52 },                 /* Up Down , . */
+    { 17, 31, 30, 32 },                 /* W  S    A D */
+    "%s\t\t%d\n", NULL
+};
+
+/* Rise of the Triad's Aim key is on A, so it moves to X. Use moves from
+   Space to E. */
+static const keyset_t rottkeys = {
+    6, { "Forward", "Backward", "StrafeLeft", "StrafeRight", "Aim", "Use" },
+    { 72, 80, 51, 52, 30, 57 },         /* Up Down , . A Space */
+    { 17, 31, 30, 32, 45, 18 },         /* W  S    A D X E */
+    "%-19s%d\n", "Aim is now on X and Use on E."
+};
 
 /* The config file keys that /K changes. Blake Stone's CONFIG.BS6 and
    CONFIG.VSI keep the four movement keys as words at offset 696: forward,
@@ -122,19 +145,22 @@ typedef struct {
     long size;
     const patch_t *patch;
     int npatches;
-    long key[NKEYS];            /* file offsets of the default keys */
+    const keyset_t *keys;
+    long key[MAXKEYS];          /* file offsets of the default keys */
     const byte *code;           /* code added in unused space, or NULL */
     unsigned codelen;
     long codeofs;
     int smooth, step;           /* offsets of the speed divisors in code */
+    int stepmul;                /* step divisor = speed * stepmul */
 } game_t;
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 #define INVERT 15               /* offset of the invert flag in the code */
 
 /* Look speed: mouse counts per view unit, so lower is faster. Stored as a
-   single byte, and five times as much for the stepped look, so the
-   maximum is 51. */
+   single byte, and stepmul times as much (5 at most) for the stepped look,
+   so the maximum is 51. In Rise of the Triad the speed is counts per two
+   angle units, which is about the same as a Heretic view unit. */
 #define SPEED_DEFAULT 8
 #define SPEED_MAX 50
 
@@ -143,28 +169,45 @@ typedef struct {
 static const game_t games[] = {
     { "The Ultimate Doom 1.9",
       "DOOM.EXE", "DOOM.ORG", "DEFAULT.CFG", "DEFAULT.ORG",
-      715493L, doom_patch, COUNT(doom_patch),
-      { 637388L, 637408L, 637428L, 637448L }, NULL, 0, 0L, 0, 0 },
+      715493L, doom_patch, COUNT(doom_patch), &doomkeys,
+      { 637388L, 637408L, 637428L, 637448L }, NULL, 0, 0L, 0, 0, 0 },
     { "Doom II 1.9",
       "DOOM2.EXE", "DOOM2.ORG", "DEFAULT.CFG", "DEFAULT.ORG",
-      709905L, doom2_patch, COUNT(doom2_patch),
-      { 632760L, 632780L, 632800L, 632820L }, NULL, 0, 0L, 0, 0 },
+      709905L, doom2_patch, COUNT(doom2_patch), &doomkeys,
+      { 632760L, 632780L, 632800L, 632820L }, NULL, 0, 0L, 0, 0, 0 },
     { "Final Doom 1.9 (TNT: Evilution / The Plutonia Experiment)",
       "DOOM2.EXE", "DOOM2.ORG", "DEFAULT.CFG", "DEFAULT.ORG",
-      722629L, final_patch, COUNT(final_patch),
-      { 638972L, 638992L, 639012L, 639032L }, NULL, 0, 0L, 0, 0 },
+      722629L, final_patch, COUNT(final_patch), &doomkeys,
+      { 638972L, 638992L, 639012L, 639032L }, NULL, 0, 0L, 0, 0, 0 },
     { "Heretic 1.3",
       "HERETIC.EXE", "HERETIC.ORG", "HERETIC.CFG", "HERCFG.ORG",
-      728031L, heretic_patch, COUNT(heretic_patch),
+      728031L, heretic_patch, COUNT(heretic_patch), &doomkeys,
       { 634660L, 634680L, 634700L, 634720L },
       heretic_code, sizeof(heretic_code), HERETIC_CAVE,
-      HERETIC_SMOOTH, HERETIC_STEP },
+      HERETIC_SMOOTH, HERETIC_STEP, 5 },
     { "Hexen 1.1",
       "HEXEN.EXE", "HEXEN.ORG", "HEXEN.CFG", "HEXCFG.ORG",
-      923019L, hexen_patch, COUNT(hexen_patch),
+      923019L, hexen_patch, COUNT(hexen_patch), &doomkeys,
       { 825292L, 825312L, 825332L, 825352L },
       hexen_code, sizeof(hexen_code), HEXEN_CAVE,
-      HEXEN_SMOOTH, HEXEN_STEP }
+      HEXEN_SMOOTH, HEXEN_STEP, 5 },
+    /* The default keys are a table of 4-byte scancodes in the order of
+       CONFIG.ROT: Use is entry 3, StrafeLeft 16, StrafeRight 17, Aim 19,
+       Forward 20, Backward 22. */
+    { "Rise of the Triad 1.3 (original DOS release)",
+      "ROTT.EXE", "ROTT.ORG", "CONFIG.ROT", "ROTTCFG.ORG",
+      1151345L, rottdos_patch, COUNT(rottdos_patch), &rottkeys,
+      { 0x10a2f4L + 80, 0x10a2f4L + 88, 0x10a2f4L + 64, 0x10a2f4L + 68,
+        0x10a2f4L + 76, 0x10a2f4L + 12 },
+      rottdos_code, sizeof(rottdos_code), ROTTDOS_CAVE,
+      ROTTDOS_SMOOTH, ROTTDOS_STEP, 2 },
+    { "Rise of the Triad 1.3 (GOG release)",
+      "ROTT.EXE", "ROTT.ORG", "CONFIG.ROT", "ROTTCFG.ORG",
+      1150433L, rottgog_patch, COUNT(rottgog_patch), &rottkeys,
+      { 0x109f84L + 80, 0x109f84L + 88, 0x109f84L + 64, 0x109f84L + 68,
+        0x109f84L + 76, 0x109f84L + 12 },
+      rottgog_code, sizeof(rottgog_code), ROTTGOG_CAVE,
+      ROTTGOG_SMOOTH, ROTTGOG_STEP, 2 }
 };
 
 static byte copybuf[4096];
@@ -225,7 +268,7 @@ static void makecode(const game_t *g, const state_t *st, byte *code)
     memcpy(code, g->code, g->codelen);
     code[INVERT] = (byte)st->invert;
     code[g->smooth] = (byte)st->speed;
-    code[g->step] = (byte)(st->speed * 5);
+    code[g->step] = (byte)(st->speed * g->stepmul);
 }
 
 static byte code[512], want[512];
@@ -264,15 +307,15 @@ static int getstate(FILE *f, const game_t *g, state_t *st)
         }
     }
 
-    for (i = n = 0; i < NKEYS; i++) {
+    for (i = n = 0; i < g->keys->n; i++) {
         if (!readat(f, g->key[i], b, 4)) return 0;
         if (b[1] || b[2] || b[3]) return 0;
         v = b[0];
-        if (v == keywasd[i]) n++;
-        else if (v != keystock[i]) return 0;
+        if (v == g->keys->wasd[i]) n++;
+        else if (v != g->keys->stock[i]) return 0;
     }
-    if (n != 0 && n != NKEYS) return 0;
-    st->wasd = (n == NKEYS);
+    if (n != 0 && n != g->keys->n) return 0;
+    st->wasd = (n == g->keys->n);
     return 1;
 }
 
@@ -292,8 +335,8 @@ static int setstate(FILE *f, const game_t *g, const state_t *st)
                      p->len))
             ok = 0;
     }
-    for (i = 0; i < NKEYS; i++) {
-        b = (byte)(st->wasd ? keywasd[i] : keystock[i]);
+    for (i = 0; i < g->keys->n; i++) {
+        b = (byte)(st->wasd ? g->keys->wasd[i] : g->keys->stock[i]);
         if (!writeat(f, g->key[i], &b, 1)) ok = 0;
     }
     return ok;
@@ -379,55 +422,60 @@ static int doexe(const game_t *g, int undo, int dokeys, int invert,
 /* ------------------------------------------------------------------ */
 
 /* If the line sets one of our keys, returns its index, else -1. */
-static int parsekey(const char *line, int *value)
+static int parsekey(const keyset_t *k, const char *line, int *value)
 {
     char word[32];
     int i;
 
     if (sscanf(line, "%31s %d", word, value) != 2) return -1;
-    for (i = 0; i < NKEYS; i++)
-        if (!strcmp(word, keyname[i])) return i;
+    for (i = 0; i < k->n; i++)
+        if (!strcmp(word, k->name[i])) return i;
     return -1;
 }
 
 static char line[256];
 
-/* Reads the four keys; -1 where a key is missing. Returns 0 if no file. */
-static int readkeys(const char *name, int *val)
+/* Reads our keys; -1 where a key is missing. Returns 0 if no file. */
+static int readkeys(const keyset_t *k, const char *name, int *val)
 {
     FILE *f;
     int i, v, start = 1;
 
-    for (i = 0; i < NKEYS; i++) val[i] = -1;
+    for (i = 0; i < k->n; i++) val[i] = -1;
     f = fopen(name, "r");
     if (!f) return 0;
     while (fgets(line, sizeof(line), f)) {
-        if (start && (i = parsekey(line, &v)) >= 0) val[i] = v;
+        if (start && (i = parsekey(k, line, &v)) >= 0) val[i] = v;
         start = strchr(line, '\n') != NULL;
     }
     fclose(f);
     return 1;
 }
 
-static int docfg(const char *cfg, const char *bak, int undo)
+/* With /K the old file is kept as the backup. /U puts back the keys from
+   the backup, but leaves any key that is no longer what /K set. Without a
+   backup, /K changed nothing (the keys were already set), so /U leaves
+   them too. */
+static int docfg(const keyset_t *k, const char *cfg, const char *bak,
+                 int undo)
 {
     static const char tmp[] = "WASDLOOK.$$$";
     FILE *in, *out;
-    int cur[NKEYS], want[NKEYS], old[NKEYS];
-    int i, v, start = 1, change = 0, ok = 1;
+    int cur[MAXKEYS], want[MAXKEYS], old[MAXKEYS];
+    int i, v, start = 1, change = 0, ok = 1, hasbak;
 
-    if (!readkeys(cfg, cur)) {
+    if (!readkeys(k, cfg, cur)) {
         if (!undo)
             printf("%s: not found. If you run SETUP later, run"
                    " WASDLOOK again.\n", cfg);
         return 1;
     }
-    readkeys(bak, old);
-    for (i = 0; i < NKEYS; i++) {
-        if (!undo) want[i] = keywasd[i];
-        else if (cur[i] != keywasd[i]) want[i] = cur[i];  /* user's own */
-        else if (old[i] >= 0 && old[i] != keywasd[i]) want[i] = old[i];
-        else want[i] = keystock[i];
+    hasbak = readkeys(k, bak, old);
+    for (i = 0; i < k->n; i++) {
+        if (!undo) want[i] = k->wasd[i];
+        else if (cur[i] != k->wasd[i] || !hasbak) want[i] = cur[i];
+        else if (old[i] >= 0) want[i] = old[i];
+        else want[i] = k->stock[i];
         if (cur[i] != want[i]) change = 1;
     }
     if (!change) {
@@ -447,17 +495,18 @@ static int docfg(const char *cfg, const char *bak, int undo)
         return -1;
     }
     while (fgets(line, sizeof(line), in)) {
-        i = start ? parsekey(line, &v) : -1;
+        i = start ? parsekey(k, line, &v) : -1;
         start = strchr(line, '\n') != NULL;
         if (i >= 0) {
-            if (fprintf(out, "%s\t\t%d\n", keyname[i], want[i]) < 0) ok = 0;
+            if (fprintf(out, k->format, k->name[i], want[i]) < 0) ok = 0;
         } else if (fputs(line, out) == EOF) ok = 0;
     }
-    if (!start) fputc('\n', out);
-    if (!undo)                          /* add keys that were missing */
-        for (i = 0; i < NKEYS; i++)
-            if (cur[i] < 0 &&
-                fprintf(out, "%s\t\t%d\n", keyname[i], want[i]) < 0) ok = 0;
+    for (i = 0; i < k->n; i++)          /* add keys that were missing */
+        if (!undo && cur[i] < 0) {
+            if (!start) fputc('\n', out);
+            start = 1;
+            if (fprintf(out, k->format, k->name[i], want[i]) < 0) ok = 0;
+        }
     if (ferror(in)) ok = 0;
     fclose(in);
     if (fclose(out)) ok = 0;
@@ -471,7 +520,10 @@ static int docfg(const char *cfg, const char *bak, int undo)
         return -1;
     }
     if (undo) printf("%s: previous keys restored.\n", cfg);
-    else printf("%s: movement set to WASD (old one is %s).\n", cfg, bak);
+    else {
+        printf("%s: movement set to WASD (old one is %s).\n", cfg, bak);
+        if (k->note) printf("  %s\n", k->note);
+    }
     return 1;
 }
 
@@ -1058,13 +1110,14 @@ static int doblake(int undo, int dokeys)
 static int usage(void)
 {
     printf("Run it in your game directory (Doom, Doom II, Final Doom,\n"
-           "Heretic, Hexen, Blake Stone, Corridor 7, Wolfenstein 3D or\n"
-           "Spear of Destiny):\n\n"
-           "  WASDLOOK      mouse only turns (and looks up/down in\n"
-           "                Heretic and Hexen). Keys are not changed\n"
+           "Heretic, Hexen, Rise of the Triad, Blake Stone, Corridor 7,\n"
+           "Wolfenstein 3D or Spear of Destiny):\n\n"
+           "  WASDLOOK      mouse only turns (and looks up/down in Heretic,\n"
+           "                Hexen and Rise of the Triad). Keys are not\n"
+           "                changed\n"
            "  WASDLOOK /K   same, and set the movement keys to WASD\n"
            "  WASDLOOK /U   undo everything\n\n"
-           "Heretic and Hexen only:\n\n"
+           "Heretic, Hexen and Rise of the Triad only:\n\n"
            "  /S:n          up/down look speed, 1 to %d. Lower is faster,\n"
            "                the default is %d\n"
            "  /I            invert up/down look\n\n"
@@ -1094,9 +1147,9 @@ int main(int argc, char **argv)
     int found = 0, keyfound = 0, bad = 0, i, r;
     const char *lastcfg = "";
 
-    printf("WASDLOOK 2.4 - mouse and WASD patcher for DOS Doom, Heretic,"
-           " Hexen,\nBlake Stone, Corridor 7, Wolfenstein 3D"
-           " and Spear of Destiny\n\n");
+    printf("WASDLOOK 2.5 - mouse and WASD patcher for DOS Doom, Heretic,"
+           " Hexen,\nRise of the Triad, Blake Stone, Corridor 7,"
+           " Wolfenstein 3D and Spear of Destiny\n\n");
     for (i = 1; i < argc; i++) {
         const char *a = argv[i];
         if ((a[0] != '/' && a[0] != '-') || !a[1]) return usage();
@@ -1123,7 +1176,7 @@ int main(int argc, char **argv)
         if (r < 0) bad = 1;
         if (r > 0 && (undo ? hadwasd : dokeys) && strcmp(lastcfg, g->cfg)) {
             lastcfg = g->cfg;
-            if (docfg(g->cfg, g->cfgbak, undo) < 0) bad = 1;
+            if (docfg(g->keys, g->cfg, g->cfgbak, undo) < 0) bad = 1;
         }
     }
     for (i = 0; i < COUNT(blakes); i++) {

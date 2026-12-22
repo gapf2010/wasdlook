@@ -1,9 +1,9 @@
 # WASDLOOK
 
-A small DOS patcher that gives the original Doom, Doom II, Final Doom, Heretic, Hexen, Blake Stone: Aliens of Gold, Blake Stone: Planet Strike, Corridor 7, Wolfenstein 3D and Spear of Destiny modern-style controls:
+A small DOS patcher that gives the original Doom, Doom II, Final Doom, Heretic, Hexen, Rise of the Triad, Blake Stone: Aliens of Gold, Blake Stone: Planet Strike, Corridor 7, Wolfenstein 3D and Spear of Destiny modern-style controls:
 
 - **Doom, Doom II and Final Doom:** the mouse only turns left and right. Moving it up or down no longer walks you forward or backward
-- **Heretic and Hexen:** smooth mouselook. The mouse turns, and also looks up and down
+- **Heretic, Hexen and Rise of the Triad:** smooth mouselook. The mouse turns, and also looks up and down
 - **Blake Stone: Aliens of Gold and Planet Strike:** the mouse only turns, as in Doom
 - **Corridor 7, Wolfenstein 3D and Spear of Destiny:** the mouse only turns, as in Doom
 - **WASD movement** in all of them, if you want it (`/K`)
@@ -20,6 +20,8 @@ It patches the original DOS executables directly. Nothing stays resident in memo
 | Final Doom 1.9, re-release (also sold on GOG) | `DOOM2.EXE` | 722,629 | `ccd2769f32b38d74d361085e905d8f9c` |
 | Heretic 1.3 | `HERETIC.EXE` | 728,031 | `8f7b6ba0ca9f78f5f9004a3ec946acd1` |
 | Hexen 1.1 | `HEXEN.EXE` | 923,019 | `dfe619e8c6e3339359d62cda11e5375b` |
+| Rise of the Triad 1.3, original DOS release | `ROTT.EXE` | 1,151,345 | `fdcff6e5be9f3acdbc00859d6fef1298` |
+| Rise of the Triad 1.3, GOG release | `ROTT.EXE` | 1,150,433 | `3717d5c565e2de3c87eb5e8c702f486e` |
 | Blake Stone: Aliens of Gold 2.1 (GOG) | `BS_AOG.EXE` | 139,809 | `ca183204b1fe7c450c079335d4cc7beb` |
 | Blake Stone: Aliens of Gold 3.0 | `BS_AOG.EXE` | 139,809 | `d2ca55880151dc99862d983bff490954` |
 | Blake Stone: Planet Strike 1.01 | `BS_FIRE.EXE` | 144,390 | `ad4be485eb699f7b5185205acaa9d74e` |
@@ -50,8 +52,8 @@ No game files are included. You need your own copy of the games.
 |---|---|
 | `WASDLOOK` | Set the new mouse behavior. Your keys are not changed |
 | `WASDLOOK /K` | Same, and also set the movement keys to WASD |
-| `WASDLOOK /S:n` | Set the up/down look speed, from 1 to 50 (Heretic and Hexen) |
-| `WASDLOOK /I` | Invert up/down look (Heretic and Hexen) |
+| `WASDLOOK /S:n` | Set the up/down look speed, from 1 to 50 (Heretic, Hexen and Rise of the Triad) |
+| `WASDLOOK /I` | Invert up/down look (Heretic, Hexen and Rise of the Triad) |
 | `WASDLOOK /U` | Undo everything |
 
 Options can be combined, for example `WASDLOOK /K /S:6`. You can run the patcher again at any time to change them, without undoing first. If you leave out `/S` or `/I`, they go back to their defaults, so include them every time if you use them. Leaving out `/K` never changes your keys, even if you set them to WASD before. Use `/U` for that.
@@ -68,7 +70,7 @@ Options can be combined, for example `WASDLOOK /K /S:6`. You can run the patcher
 | `/S:12` | A third slower |
 | `/S:16` | Half speed |
 
-This only affects looking up and down. The game's own mouse sensitivity setting changes both turning and looking.
+This only affects looking up and down. The game's own mouse sensitivity setting changes both turning and looking. In Rise of the Triad, one unit is two of the game's angle units, about a third of a degree, which feels about the same as Heretic at the same setting.
 
 If `SETUP` changes the keys back later, run `WASDLOOK /K` again, with any other options you use.
 
@@ -82,6 +84,7 @@ Before changing anything, the patcher saves copies of the originals:
 | `DOOM2.EXE` | `DOOM2.ORG` |
 | `HERETIC.EXE` | `HERETIC.ORG` |
 | `HEXEN.EXE` | `HEXEN.ORG` |
+| `ROTT.EXE` | `ROTT.ORG` |
 | `BS_AOG.EXE` | `BS_AOG.ORG` |
 | `BS_FIRE.EXE` | `BS_FIRE.ORG` |
 | `CORR7CD.EXE` | `CORR7CD.ORG` |
@@ -90,6 +93,7 @@ Before changing anything, the patcher saves copies of the originals:
 | `DEFAULT.CFG` | `DEFAULT.ORG` |
 | `HERETIC.CFG` | `HERCFG.ORG` |
 | `HEXEN.CFG` | `HEXCFG.ORG` |
+| `CONFIG.ROT` | `ROTTCFG.ORG` |
 
 `/U` restores the original bytes in the executable, and your previous movement keys if you used `/K`. For Blake Stone, Corridor 7, Wolfenstein 3D and Spear of Destiny, it copies the `.ORG` file back (see below). In these games, `/K` also keeps the keys you had in a small `.KEY` file named after the game (`SPEAR.KEY`, for example), and `/U` puts them back and deletes it. It leaves the `.ORG` files in place.
 
@@ -161,6 +165,17 @@ These notes apply to both games. Spear of Destiny uses `CONFIG.SOD` and `SPEAR.E
 - **Jumping in Hexen:** the default jump key is `/`, which is awkward if you use WASD. You can change `key_jump` in `HEXEN.CFG`, or jump with a mouse button by setting `mouseb_jump` (0 = left, 1 = right, 2 = middle).
 - **Multiplayer and demo recording:** mouselook works in steps of 5 units instead of smoothly, because it has to go through the game's original look command. This is meant to keep demos and network games compatible with unpatched copies. The view also centers on landing, as in the original.
 
+### Rise of the Triad
+
+- **Mouselook** moves the view within the game's own limits, 30 degrees up and down. The mouse no longer walks you, and moving it up or down no longer makes you run.
+- **Turning while looking:** the original game halves whichever mouse motion is smaller, so that walking and turning don't mix. The patch removes this, so turning and looking work at full speed together.
+- **Look keys:** the look-up and look-down keys still work as in the original. They tilt the view while held, and it returns to straight ahead when you let go.
+- **The aim button** (A, or X after `/K`) made the mouse tilt the view while held. The mouse now always does that. Pressing the aim button without moving still centers the view, as in the original.
+- **Landing and falling:** in the original, the view centers when you land and tilts down while you fall. The patch turns both off in single-player games, so the view stays where you put it.
+- **WASD (`/K`)** sets Forward, Backward, StrafeLeft and StrafeRight to W, S, A and D in `CONFIG.ROT`. The game has its own strafe keys, so no extra code is needed. Aim was on A, so it moves to X, and Use moves from Space to E. If your keys were already set that way, `/K` leaves the file alone.
+- **Multiplayer and demos:** the mouse moves the view through the game's own aim buttons instead, in steps of 4 angle units, at most one step per control update. This keeps network games and demos compatible with unpatched copies. Landing and falling work as in the original. During demo playback the mouse does nothing.
+- **Undo** puts back the keys from `ROTTCFG.ORG`, except any you have changed since.
+
 ## Testing
 
 | Game | Status |
@@ -168,6 +183,7 @@ These notes apply to both games. Spear of Destiny uses `CONFIG.SOD` and `SPEAR.E
 | Doom, Doom II, Master Levels, Final Doom | Played in DOSBox |
 | Heretic | Played in DOSBox, including recording a demo and replaying it on the unpatched game |
 | Hexen, including Deathkings of the Dark Citadel | Played in DOSBox |
+| Rise of the Triad 1.3: original DOS and GOG releases | Played in DOSBox |
 | Blake Stone: Aliens of Gold 2.1 and 3.0 | Played in DOSBox |
 | Blake Stone: Planet Strike 1.01 | Played in DOSBox |
 | Corridor 7, CD version | Played in DOSBox |
@@ -212,7 +228,7 @@ mv WASDLOOK.com WASDLOOK.COM
 
 ### Changing the mouselook code
 
-`HOOKS.H` is generated from `HOOKS.ASM`, the code that gets added to Heretic and Hexen, `BLAKE.ASM`, the strafing code for both Blake Stone games, `CORR7.ASM`, the strafing code for Corridor 7, and `WOLF3D.ASM`, the strafing code for Wolfenstein 3D and Spear of Destiny. You only need this step if you change one of them. It requires Python 3 and [NASM](https://www.nasm.us/):
+`HOOKS.H` is generated from `HOOKS.ASM`, the code that gets added to Heretic and Hexen, `ROTT.ASM`, the mouselook code for Rise of the Triad, `BLAKE.ASM`, the strafing code for both Blake Stone games, `CORR7.ASM`, the strafing code for Corridor 7, and `WOLF3D.ASM`, the strafing code for Wolfenstein 3D and Spear of Destiny. You only need this step if you change one of them. It requires Python 3 and [NASM](https://www.nasm.us/):
 
 ```
 python3 mkhooks.py
@@ -243,6 +259,22 @@ These games can already draw the view looking up or down, but only the keyboard 
 By default, eight mouse counts move the view by one unit (see `/S`), and fractions are carried over to the next tic. One unit is one pixel at full view size.
 
 The tic command has no field for this, so in single player the value travels in `consistancy`, which only network games use. See the comments in `HOOKS.ASM` for the details.
+
+### Rise of the Triad
+
+Rise of the Triad is a 32-bit DOS/4GW game, like Doom. It can already tilt the view: each player has a "horizon", the angle the view rests at, and the view follows it. The aim button and the look keys move it.
+
+The patch adds about 430 bytes of code, `ROTT.ASM`, in the unused space after the end of the game's code, and changes six places:
+
+| Where | Change |
+|---|---|
+| `PollMouseMove` | The vertical motion goes to `hook_mouse` instead of forward movement and running. Neither motion is halved any more |
+| `PollControls` | Calls `hook_move` before `PollMove`. In single player it moves the horizon and the view directly. In network games and demo recording, it presses the game's own aim buttons |
+| `PlayerTiltHead` | Calls `hook_land` and `hook_fall`, which skip centering the view on landing and tilting it while falling, in single player only |
+
+The game's menu also calls `PollMouseMove`, only to throw away mouse motion, so `hook_mouse` just keeps the latest reading, and `hook_move` uses it during play.
+
+Both releases have this code at the same addresses. They differ in two variable addresses and the size of the code. See the comments in `ROTT.ASM` for the details.
 
 ### Blake Stone
 
@@ -300,7 +332,7 @@ Demo playback never reads the keyboard, so the game's demos play as recorded.
 
 ### Keys
 
-With `/K`, the patcher sets four scancodes in the `.CFG` file, and also in the executable's built-in defaults, which the game uses when there is no `.CFG` file:
+With `/K`, the patcher sets four scancodes in the `.CFG` file of the Doom games, Heretic and Hexen, and also in the executable's built-in defaults, which the game uses when there is no `.CFG` file:
 
 | Setting | Original | Patched |
 |---|---|---|
@@ -309,10 +341,21 @@ With `/K`, the patcher sets four scancodes in the `.CFG` file, and also in the e
 | `key_strafeleft` | 51 (`,`) | 30 (A) |
 | `key_straferight` | 52 (`.`) | 32 (D) |
 
+Rise of the Triad's `CONFIG.ROT` and built-in defaults get six:
+
+| Setting | Original | Patched |
+|---|---|---|
+| `Forward` | 72 (Up arrow) | 17 (W) |
+| `Backward` | 80 (Down arrow) | 31 (S) |
+| `StrafeLeft` | 51 (`,`) | 30 (A) |
+| `StrafeRight` | 52 (`.`) | 32 (D) |
+| `Aim` | 30 (A) | 45 (X) |
+| `Use` | 57 (Space) | 18 (E) |
+
 ## License
 
 WASDLOOK is released under the [MIT License](LICENSE). This covers the patcher only, not the games.
 
 ## Disclaimer
 
-This is an unofficial fan project, not affiliated with or endorsed by id Software or Raven Software. All game names are trademarks of their respective owners. Use it at your own risk.
+This is an unofficial fan project, not affiliated with or endorsed by id Software, Raven Software or Apogee Software. All game names are trademarks of their respective owners. Use it at your own risk.
