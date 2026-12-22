@@ -196,7 +196,7 @@ These notes apply to both games. Spear of Destiny uses `CONFIG.SOD` and `SPEAR.E
 | Doom, Doom II, Master Levels, Final Doom | Played in DOSBox |
 | Heretic | Played in DOSBox, including recording a demo and replaying it on the unpatched game |
 | Hexen, including Deathkings of the Dark Citadel | Played in DOSBox |
-| Strife 1.2 and 1.31 | Checked in an emulator and DOSBox, not yet played |
+| Strife 1.2 and 1.31 | Played in DOSBox |
 | Rise of the Triad 1.3: original DOS and GOG releases | Played in DOSBox |
 | Blake Stone: Aliens of Gold 2.1 and 3.0 | Played in DOSBox |
 | Blake Stone: Planet Strike 1.01 | Played in DOSBox |
