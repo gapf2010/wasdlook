@@ -1174,7 +1174,7 @@ int main(int argc, char **argv)
     int found = 0, keyfound = 0, bad = 0, i, r;
     const char *lastcfg = "";
 
-    printf("WASDLOOK 2.5 - mouse and WASD patcher for DOS Doom, Heretic,"
+    printf("WASDLOOK 2.6 - mouse and WASD patcher for DOS Doom, Heretic,"
            " Hexen, Strife,\nRise of the Triad, Blake Stone, Corridor 7,"
            " Wolfenstein 3D and Spear of Destiny\n\n");
     for (i = 1; i < argc; i++) {
