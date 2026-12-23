@@ -10,6 +10,11 @@ A small DOS patcher that gives the original Doom, Doom II, Final Doom, Heretic, 
 
 It patches the original DOS executables directly. Nothing stays resident in memory, there is no source port involved, and every change can be undone.
 
+There are two versions of the patcher. They do exactly the same thing to the game files:
+
+- `WASDLOOK.COM` runs on plain DOS (and in DOSBox)
+- `WASDLOOKW.EXE` is a small Windows program with a window to click through, for Windows XP and later. Use it if you keep your DOS games on a Windows PC, or patch them there before copying them to a DOS machine
+
 ## Supported versions
 
 | Game | File | Size in bytes | MD5 |
@@ -59,6 +64,16 @@ No game files are included. You need your own copy of the games.
 | `WASDLOOK /U` | Undo everything |
 
 Options can be combined, for example `WASDLOOK /K /S:6`. You can run the patcher again at any time to change them, without undoing first. If you leave out `/S` or `/I`, they go back to their defaults, so include them every time if you use them. Leaving out `/K` never changes your keys, even if you set them to WASD before. Use `/U` for that.
+
+### On Windows
+
+1. Install the game and run its `SETUP` program as usual (in DOSBox if needed).
+2. Start `WASDLOOKW.EXE`. It can live anywhere; it does not need to be in the game directory.
+3. Click **Browse...** and pick the game's program file, for example `HERETIC.EXE`. You can also drag the file onto the window, or onto `WASDLOOKW.EXE` itself.
+4. The window shows which game and version it found, and whether it is already patched.
+5. Choose the options and click **Patch**. Click **Undo** to put everything back.
+
+The options are the same as on DOS: **Set the movement keys to WASD** is `/K`, **Look speed** is `/S`, and **Invert up/down look** is `/I`. The look options are only available for the games that have up/down look. The backups are made in the game directory, with the same names as on DOS, so you can patch on Windows and undo on DOS or the other way round.
 
 ### Look speed
 
@@ -206,14 +221,25 @@ These notes apply to both games. Spear of Destiny uses `CONFIG.SOD` and `SPEAR.E
 
 Multiplayer and real DOS hardware have not been tested. On plain DOS, load a mouse driver such as CTMOUSE before starting the game.
 
+The Windows version produces the same files as the DOS version (checked by running both on every supported game). Its window has not yet been tested on a real Windows PC.
+
 ## Compiling from source
 
-You need `WASDLOOK.C` and `HOOKS.H`, and [Open Watcom v2](https://github.com/open-watcom/open-watcom-v2), which can produce DOS programs from Linux, Windows or DOS.
+You need [Open Watcom v2](https://github.com/open-watcom/open-watcom-v2), which can produce DOS and Windows programs from Linux, Windows or DOS.
 
-With Open Watcom installed and its environment set up, run:
+The source is in four C files:
+
+| File | Contents |
+|---|---|
+| `WLCORE.C`, `WLCORE.H` | The patching engine, shared by both versions |
+| `WASDLOOK.C` | The DOS command line program |
+| `WASDLOOKW.C` | The Windows program |
+| `HOOKS.H` | The mouselook and strafing code that gets added to the games (generated, see below) |
+
+With Open Watcom installed and its environment set up, build the DOS version with:
 
 ```
-wcl -cc -0 -os -wx -mt -bcl=com WASDLOOK.C
+wcl -cc -0 -os -wx -mt -bcl=com WASDLOOK.C WLCORE.C
 ```
 
 This creates a 16-bit `.COM` file.
@@ -236,9 +262,34 @@ export WATCOM="$HOME/open-watcom"
 export PATH="$WATCOM/binl64:$PATH"
 export INCLUDE="$WATCOM/h"
 
-wcl -cc -0 -os -wx -mt -bcl=com WASDLOOK.C
+wcl -cc -0 -os -wx -mt -bcl=com WASDLOOK.C WLCORE.C
 mv WASDLOOK.com WASDLOOK.COM
+rm -f *.o
 ```
+
+### The Windows version
+
+Build it with:
+
+```
+wcl386 -cc -bt=nt -l=nt_win -os -wx WASDLOOKW.C WLCORE.C comdlg32.lib shell32.lib
+```
+
+On Linux, add the Windows headers to `INCLUDE` first, and rename the result:
+
+```sh
+export INCLUDE="$WATCOM/h:$WATCOM/h/nt"
+wcl386 -cc -bt=nt -l=nt_win -os -wx WASDLOOKW.C WLCORE.C comdlg32.lib shell32.lib
+mv WASDLOOKW.exe WASDLOOKW.EXE
+rm -f *.o
+```
+
+| Option | Meaning |
+|---|---|
+| `-bt=nt` | Compile for 32-bit Windows |
+| `-l=nt_win` | Link as a Windows program with a window, not a console program |
+
+The program uses only Windows functions that exist since Windows 95 and NT 4, so it runs on Windows XP and everything newer.
 
 ### Changing the mouselook code
 
